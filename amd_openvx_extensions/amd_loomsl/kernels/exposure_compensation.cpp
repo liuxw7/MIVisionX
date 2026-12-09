@@ -1,5 +1,5 @@
 /* 
-Copyright (c) 2015 - 2022 Advanced Micro Devices, Inc. All rights reserved.
+Copyright (c) 2015 - 2024 Advanced Micro Devices, Inc. All rights reserved.
  
 Permission is hereby granted, free of charge, to any person obtaining a copy
 of this software and associated documentation files (the "Software"), to deal
@@ -216,7 +216,7 @@ static vx_status VX_CALLBACK exposure_comp_calcErrorFn_opencl_codegen(
 	// kernel header and reading
 	char item[8192];
 	if (mask_image){
-		sprintf(item,
+		snprintf(item, sizeof(item),
 			"#pragma OPENCL EXTENSION cl_amd_media_ops : enable\n"
 			"#pragma OPENCL EXTENSION cl_amd_media_ops2 : enable\n"
 			"__attribute__((reqd_work_group_size(%d, %d, 1)))\n"
@@ -227,8 +227,8 @@ static vx_status VX_CALLBACK exposure_comp_calcErrorFn_opencl_codegen(
 			"			__global int * pAMat, uint cols, uint rows)\n"
 			"{\n"
 			"	int grp_id = get_global_id(0)>>4;\n"
-			"   if (grp_id < exp_data_num) {\n"
 			"	__local uint  sumI[256], sumJ[256];\n"
+			"   if (grp_id < exp_data_num) {\n"
 			"	uint2 offs = ((__global uint2 *)(exp_data+exp_data_offs))[grp_id];\n"
 			"	uint size = (uint)(pIn_stride*%d);\n"
 			"	uint wt_size = (uint)(pWt_stride*%d);\n"
@@ -294,7 +294,7 @@ static vx_status VX_CALLBACK exposure_comp_calcErrorFn_opencl_codegen(
 	}
 	else
 	{
-		sprintf(item,
+		snprintf(item, sizeof(item),
 			"#pragma OPENCL EXTENSION cl_amd_media_ops : enable\n"
 			"#pragma OPENCL EXTENSION cl_amd_media_ops2 : enable\n"
 			"__attribute__((reqd_work_group_size(%d, %d, 1)))\n"
@@ -688,7 +688,7 @@ static vx_status VX_CALLBACK exposure_comp_applygains_opencl_codegen(
 			yoffset = (vx_float32)(yscale*0.5 - 0.5);
 		}
 		if (!bRGBGain){
-			sprintf(item,
+			snprintf(item, sizeof(item),
 				"#pragma OPENCL EXTENSION cl_amd_media_ops : enable\n"
 				"#pragma OPENCL EXTENSION cl_amd_media_ops2 : enable\n"
 				"\n"
@@ -764,7 +764,7 @@ static vx_status VX_CALLBACK exposure_comp_applygains_opencl_codegen(
 		}
 		else
 		{
-			sprintf(item,
+			snprintf(item, sizeof(item),
 				"#pragma OPENCL EXTENSION cl_amd_media_ops : enable\n"
 				"#pragma OPENCL EXTENSION cl_amd_media_ops2 : enable\n"
 				"\n"
@@ -843,7 +843,7 @@ static vx_status VX_CALLBACK exposure_comp_applygains_opencl_codegen(
 	}
 	else if (num_gains == num_cam * 12) // if gain array gives color transform for R, G and B with bias offset
 	{
-		sprintf(item,
+		snprintf(item, sizeof(item),
 			"#pragma OPENCL EXTENSION cl_amd_media_ops : enable\n"
 			"#pragma OPENCL EXTENSION cl_amd_media_ops2 : enable\n"
 			"\n"
@@ -902,7 +902,7 @@ static vx_status VX_CALLBACK exposure_comp_applygains_opencl_codegen(
 	}
 	else
 	{
-		sprintf(item,
+		snprintf(item, sizeof(item),
 			"#pragma OPENCL EXTENSION cl_amd_media_ops : enable\n"
 			"#pragma OPENCL EXTENSION cl_amd_media_ops2 : enable\n"
 			"\n"
@@ -1361,7 +1361,7 @@ static vx_status VX_CALLBACK exposure_comp_calcRGBErrorFn_opencl_codegen(
 		"	138, 139, 141, 142, 144, 146, 147, 149, 151, 152, 154, 156, 157, 159, 161, 162, 164, 166, 168, 169, 171, 173, 175, 176, 178, 180, 182, 184, 186, 187, 189, 191,\n"
 		"	193, 195, 197, 199, 201, 203, 205, 207, 209, 211, 213, 215, 217, 219, 221, 223, 225, 227, 229, 231, 233, 235, 237, 239, 241, 244, 246, 248, 250, 252, 255};\n";
 	if (mask_image){
-		sprintf(item,
+		snprintf(item, sizeof(item),
 			"#pragma OPENCL EXTENSION cl_amd_media_ops : enable\n"
 			"#pragma OPENCL EXTENSION cl_amd_media_ops2 : enable\n"
 			"__attribute__((reqd_work_group_size(%d, %d, 1)))\n"
@@ -1486,7 +1486,7 @@ static vx_status VX_CALLBACK exposure_comp_calcRGBErrorFn_opencl_codegen(
 	}
 	else
 	{
-		sprintf(item,
+		snprintf(item, sizeof(item),
 			"#pragma OPENCL EXTENSION cl_amd_media_ops : enable\n"
 			"#pragma OPENCL EXTENSION cl_amd_media_ops2 : enable\n"
 			"__attribute__((reqd_work_group_size(%d, %d, 1)))\n"

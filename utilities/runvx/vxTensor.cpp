@@ -1,5 +1,5 @@
 /* 
-Copyright (c) 2015 - 2022 Advanced Micro Devices, Inc. All rights reserved.
+Copyright (c) 2015 - 2024 Advanced Micro Devices, Inc. All rights reserved.
  
 Permission is hereby granted, free of charge, to any person obtaining a copy
 of this software and associated documentation files (the "Software"), to deal
@@ -91,14 +91,19 @@ int CVxParamTensor::Shutdown(void)
 	}
 #elif ENABLE_HIP
     else if (m_memory_type == VX_MEMORY_TYPE_HIP) {
+		int hipFreeError = 0;
 		for (vx_size active_handle = 0; active_handle < m_num_handles; active_handle++) {
 			if (m_memory_handle[active_handle]) {
 				if (m_memory_handle[active_handle]) {
-				    hipFree(m_memory_handle[active_handle]);
+				    if(hipFree(m_memory_handle[active_handle])){
+						hipFreeError++;
+					}
 				}
 				m_memory_handle[active_handle] = nullptr;
 			}
 		}
+		if(hipFreeError)
+			return -1;
 	}
 #endif
     return 0;
@@ -382,7 +387,7 @@ int CVxParamTensor::ReadFrame(int frameNumber)
 	}
 
 	// reading data from input file
-	char fileName[MAX_FILE_NAME_LENGTH]; sprintf(fileName, m_fileNameRead.c_str(), frameNumber);
+	char fileName[MAX_FILE_NAME_LENGTH]; snprintf(fileName, sizeof(fileName), m_fileNameRead.c_str(), frameNumber);
 	if(!_stricmp(fileName + strlen(fileName) - 4, ".dat")) {
 		ReportError("ERROR: read from .dat files not supported: %s\n", fileName);
 	}
@@ -419,7 +424,7 @@ int CVxParamTensor::WriteFrame(int frameNumber)
 	if (status != VX_SUCCESS)
 		ReportError("ERROR: vxCopyTensorPatch: read failed (%d)\n", status);
 	// write data to output file
-	char fileName[MAX_FILE_NAME_LENGTH]; sprintf(fileName, m_fileNameWrite.c_str(), frameNumber);
+	char fileName[MAX_FILE_NAME_LENGTH]; snprintf(fileName, sizeof(fileName), m_fileNameWrite.c_str(), frameNumber);
 	FILE * fp = fopen(fileName, m_writeFileIsBinary ? "wb" : "w");
 	if (!fp) ReportError("ERROR: Unable to create: %s\n", fileName);
 	if(!_stricmp(fileName + strlen(fileName) - 4, ".dat")) {
@@ -484,7 +489,7 @@ int CVxParamTensor::CompareFrame(int frameNumber)
 	if (m_fileNameCompare.length() < 1) return 0;
 
 	// reading data from reference file
-	char fileName[MAX_FILE_NAME_LENGTH]; sprintf(fileName, m_fileNameCompare.c_str(), frameNumber);
+	char fileName[MAX_FILE_NAME_LENGTH]; snprintf(fileName, sizeof(fileName), m_fileNameCompare.c_str(), frameNumber);
 	if(!_stricmp(fileName + strlen(fileName) - 4, ".dat")) {
 		ReportError("ERROR: read from .dat files not supported: %s\n", fileName);
 	}

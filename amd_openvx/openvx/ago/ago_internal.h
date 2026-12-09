@@ -1,5 +1,5 @@
 /*
-Copyright (c) 2015 - 2022 Advanced Micro Devices, Inc. All rights reserved.
+Copyright (c) 2015 - 2024 Advanced Micro Devices, Inc. All rights reserved.
 
 Permission is hereby granted, free of charge, to any person obtaining a copy
 of this software and associated documentation files (the "Software"), to deal
@@ -53,7 +53,7 @@ THE SOFTWARE.
 #define USE_AVX 0
 
 // AGO configuration
-#define USE_AGO_CANNY_SOBEL_SUPP_THRESHOLD    0// 0:seperate-sobel-and-nonmaxsupression 1:combine-sobel-and-nonmaxsupression
+#define USE_AGO_CANNY_SOBEL_SUPP_THRESHOLD    0 // 0:seperate-sobel-and-nonmaxsupression 1:combine-sobel-and-nonmaxsupression
 #define AGO_MEMORY_ALLOC_EXTRA_PADDING       64 // extra bytes to the left and right of buffer allocations
 #define AGO_MAX_DEPTH_FROM_DELAY_OBJECT       4 // number of levels from delay object to low-level object
 
@@ -104,7 +104,7 @@ THE SOFTWARE.
 #define AGO_MAX_CONVOLUTION_DIM               9 // maximum size of convolution matrix
 #define AGO_MAX_NONLINEAR_FILTER_DIM          9 // maximum size of nonlinear filter matrix the specification requires support for is 9x9
 #define AGO_OPTICALFLOWPYRLK_MAX_DIM         15 // maximum size of opticalflow block size
-#define AGO_MAX_TENSOR_DIMENSIONS             4 // maximum dimensions supported by tensor
+#define AGO_MAX_TENSOR_DIMENSIONS             6 // maximum dimensions supported by tensor
 #define AGO_MAX_OBJARR_REF 				   4096 // maximum number of references in a context for object array
 
 // AGO remap data precision
@@ -176,8 +176,9 @@ THE SOFTWARE.
 #define CONFIG_THREAD_DEFAULT                 1  // 0:disable 1:enable separate threads for graph scheduling
 
 // module specific
-#define MAX_MODULE_NAME_SIZE 256
-#define MAX_MODULE_PATH_SIZE 1024
+#define MAX_MODULE_NAME_SIZE 1024
+#define MAX_MODULE_PATH_SIZE 2048
+#define MAX_DESCRIPTION_DATA_SIZE 1024
 
 // threshold default values
 #define AGO_DEFAULT_THRESHOLD_FALSE_VALUE 0
@@ -665,6 +666,7 @@ struct AgoGraph {
     bool detectedInvalidNode;
     vx_int32 status;
     vx_perf_t perf;
+    vx_uint32 cpu_num_threads;
     vx_enum state;
     bool reverify;
     struct AgoGraphPerfInternalInfo_ { // shall be identical to AgoGraphPerfInternalInfo in amd_ext_amd.h
@@ -753,7 +755,7 @@ struct AgoContext {
     cl_context   opencl_context;
     cl_command_queue opencl_cmdq;
     vx_uint32 opencl_config_flags;
-    char opencl_extensions[1024];
+    std::string opencl_extensions;
 #if defined(CL_VERSION_2_0)
     cl_device_svm_capabilities opencl_svmcaps;
 #endif
@@ -771,7 +773,6 @@ struct AgoContext {
     int hip_num_devices;
     int hip_device_id;
     hipDevice_t hip_device;
-    hipStream_t hip_stream;
     vx_size hip_mem_alloc_size;
     vx_size hip_mem_alloc_count;
     vx_size hip_mem_release_count;

@@ -1,4 +1,4 @@
-# Copyright (c) 2015 - 2022 Advanced Micro Devices, Inc. All rights reserved.
+# Copyright (c) 2015 - 2024 Advanced Micro Devices, Inc. All rights reserved.
 #
 # Permission is hereby granted, free of charge, to any person obtaining a copy
 # of this software and associated documentation files (the "Software"), to deal
@@ -18,10 +18,10 @@
 # OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
 # THE SOFTWARE.
 
-cmake_minimum_required(VERSION 3.0)
+cmake_minimum_required(VERSION 3.10)
 project(utilities)
 
-list(APPEND CMAKE_MODULE_PATH ${PROJECT_SOURCE_DIR}/../amd_openvx/cmake)
+list(APPEND CMAKE_MODULE_PATH ${CMAKE_CURRENT_SOURCE_DIR}/../cmake)
 #set(ROCM_PATH /opt/rocm CACHE PATH " default ROCm installation path")
 
 if(GPU_SUPPORT)
@@ -37,12 +37,12 @@ if(GPU_SUPPORT)
     elseif ("${BACKEND}" STREQUAL "HIP")
         if(NOT DEFINED HIP_PATH)
             if(NOT DEFINED ENV{HIP_PATH})
-                set(HIP_PATH ${ROCM_PATH}/hip CACHE PATH "Path to which HIP has been installed")
+                set(HIP_PATH ${ROCM_PATH} CACHE PATH "Path to which HIP has been installed")
             else()
                 set(HIP_PATH $ENV{HIP_PATH} CACHE PATH "Path to which HIP has been installed")
             endif()
         endif()
-        set(CMAKE_MODULE_PATH "${HIP_PATH}/cmake" ${CMAKE_MODULE_PATH})
+        list(APPEND CMAKE_PREFIX_PATH ${ROCM_PATH} ${ROCM_PATH}/hip)
         find_package(HIP QUIET)
         SET(BUILD_OPENCL false)
     endif()
@@ -62,21 +62,14 @@ if(OpenCL_FOUND AND BUILD_OPENCL)
     if(FFMPEG_FOUND)
         add_subdirectory(mv_deploy)
         message("-- ${Green}Utilities -- runvx, runcl, loom_shell, & mv_deploy modules added${ColourReset}")
-        install (FILES ./mv_deploy/mvdeploy_api.h DESTINATION include)
-        install (FILES ./mv_deploy/mv_extras_postproc.h DESTINATION model_compiler)
-        install (FILES ./mv_deploy/mv_extras_postproc.cpp DESTINATION model_compiler)
     else()
         message("-- ${Green}Utilities -- runcl modules added${ColourReset}")
         message("-- ${Red}WARNING: FFMPEG Not Found -- mv_deploy module excluded${ColourReset}")
     endif(FFMPEG_FOUND)
 elseif (HIP_FOUND)
-    message(STATUS "Found HIP: " ${HIP_PATH} " version: " ${HIP_VERSION})
     if(FFMPEG_FOUND)
         add_subdirectory(mv_deploy)
         message("-- ${Green}Utilities -- runvx and mv_deploy modules added${ColourReset}")
-        install (FILES ./mv_deploy/mvdeploy_api.h DESTINATION include)
-        install (FILES ./mv_deploy/mv_extras_postproc.h DESTINATION model_compiler)
-        install (FILES ./mv_deploy/mv_extras_postproc.cpp DESTINATION model_compiler)
     else()
         message("-- ${Green}Utilities -- runvx module added with HIP support${ColourReset}")
         message("-- ${Red}WARNING: FFMPEG Not Found -- mv_deploy module excluded${ColourReset}")

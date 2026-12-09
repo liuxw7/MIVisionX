@@ -5,25 +5,25 @@
 
 [MIVisionX](https://gpuopen-professionalcompute-libraries.github.io/MIVisionX/) ML Model Validation Tool using pre-trained `ONNX` / `NNEF` / `Caffe` models to analyze, summarize, & validate.
 
-<p align="center"><img width="100%" src="../../docs/images/validation-2.png" /></p>
+<p align="center"><img width="100%" src="https://raw.githubusercontent.com/ROCm/MIVisionX/master/docs/data/validation-2.png" /></p>
 
 Pre-trained models in [ONNX](https://onnx.ai/), [NNEF](https://www.khronos.org/nnef), & [Caffe](http://caffe.berkeleyvision.org/) formats are supported by MIVisionX. The app first converts the pre-trained models to AMD Neural Net Intermediate Representation (NNIR), once the model has been translated into AMD NNIR (AMD's internal open format), the Optimizer goes through the NNIR and applies various optimizations which would allow the model to be deployed on to target hardware most efficiently. Finally, AMD NNIR is converted into OpenVX C code, which is compiled and wrapped with a python API to run on any targeted hardware.
 
 * MIVisionX Validation Tool - Processing Images
 
-<p align="center"><img width="60%" src="../../docs/images/analyzer-1.png" /></p>
+<p align="center"><img width="60%" src="https://raw.githubusercontent.com/ROCm/MIVisionX/master/docs/data/analyzer-1.png" /></p>
 
 * MIVisionX Validation Tool - Processing Images Complete
 
-<p align="center"><img width="80%" src="../../docs/images/validation-2.png" /></p>
+<p align="center"><img width="80%" src="https://raw.githubusercontent.com/ROCm/MIVisionX/master/docs/data/validation-2.png" /></p>
 
 * MIVisionX Validation Tool - Results
 
-<p align="center"><img width="100%" src="../../docs/images/analyzer-3.png" /></p>
+<p align="center"><img width="100%" src="https://raw.githubusercontent.com/ROCm/MIVisionX/master/docs/data/analyzer-3.png" /></p>
 
 ## Analyzer Index
 
-* [MIVisionX Model Compiler & Optimizer](https://github.com/GPUOpen-ProfessionalCompute-Libraries/MIVisionX/tree/master/model_compiler#neural-net-model-compiler--optimizer)
+* [MIVisionX Model Compiler & Optimizer](https://github.com/ROCm/MIVisionX/tree/master/model_compiler#neural-net-model-compiler--optimizer)
 * [Prerequisites](#prerequisites)
   + [Docker for MIVisionX Inference Analyzer](#use-mivisionx-docker)
 * [Usage](#usage)
@@ -40,7 +40,7 @@ Pre-trained models in [ONNX](https://onnx.ai/), [NNEF](https://www.khronos.org/n
 * [ROCm supported hardware](https://rocm.github.io/ROCmInstall.html#hardware-support) 
   + AMD Radeon GPU or AMD APU required
 * Latest [ROCm](https://github.com/RadeonOpenCompute/ROCm#installing-from-amd-rocm-repositories)
-* Build & Install [MIVisionX](https://github.com/GPUOpen-ProfessionalCompute-Libraries/MIVisionX#linux-1)
+* Build & Install [MIVisionX](https://github.com/ROCm/MIVisionX#linux-1)
 * Install Python QT graph module
 
 ``` 
@@ -50,18 +50,12 @@ Pre-trained models in [ONNX](https://onnx.ai/), [NNEF](https://www.khronos.org/n
 * Export Path & Libraries required
 
 ``` 
-	export PATH=$PATH:/opt/rocm/mivisionx/bin
-	export LD_LIBRARY_PATH=$LD_LIBRARY_PATH:/opt/rocm/mivisionx/lib:/opt/rocm/rpp/lib
+	export PATH=$PATH:/opt/rocm/bin
+	export LD_LIBRARY_PATH=$LD_LIBRARY_PATH:/opt/rocm/lib
 ```
 
 **NOTE:**
-To get the best performance from the validation toolkit use the [RPP Develop Branch](https://github.com/GPUOpen-ProfessionalCompute-Libraries/rpp/tree/develop)
-
-* Install OpenMP
-
-``` 
-sudo apt-get install libomp-dev
-```
+To get the best performance from the validation toolkit use the [RPP Develop Branch](https://github.com/ROCm/rpp/tree/develop)
 
 * Set number of OpenMP Threads
 
@@ -75,7 +69,7 @@ MIVisionX provides developers with [docker images](https://hub.docker.com/u/mivi
 
 #### Docker with display option
 
-* Check [docker prerequisites](https://github.com/GPUOpen-ProfessionalCompute-Libraries/MIVisionX#docker-workflow-sample-on-ubuntu-1604)
+* Check [docker prerequisites](https://github.com/ROCm/MIVisionX#docker-workflow-sample-on-ubuntu-1604)
 
 * Start docker with display
 
@@ -88,9 +82,9 @@ sudo docker run -it --device=/dev/kfd --device=/dev/dri --cap-add=SYS_RAWIO --de
 * Test display with MIVisionX sample
 
 ``` 
-export PATH=$PATH:/opt/rocm/mivisionx/bin
-export LD_LIBRARY_PATH=$LD_LIBRARY_PATH:/opt/rocm/mivisionx/lib:/opt/rocm/rpp/lib
-runvx /opt/rocm/mivisionx/samples/gdf/canny.gdf
+export PATH=$PATH:/opt/rocm/bin
+export LD_LIBRARY_PATH=$LD_LIBRARY_PATH:/opt/rocm/lib
+runvx /opt/rocm/share/mivisionx/samples/gdf/canny.gdf
 ```
 
 * Run [Samples](#samples)
@@ -107,7 +101,7 @@ usage: python mivisionx_validation_tool.py 	[-h]
                                        		--model_input_dims MODEL_INPUT_DIMS 
                                        		--model_output_dims MODEL_OUTPUT_DIMS
 											--model_batch_size MODEL_BATCH_SIZE 
-											--rali_mode RALI_MODE
+											--rocal_mode rocal_MODE
                                        		--label LABEL 
                                        		--output_dir OUTPUT_DIR 
                                        		--image_dir IMAGE_DIR
@@ -131,7 +125,7 @@ usage: python mivisionx_validation_tool.py 	[-h]
   --model_input_dims    c,h,w - channel,height,width                      [required]
   --model_output_dims   c,h,w - channel,height,width                      [required]
   --model_batch_size    n - batch size                                    [required]
-  --rali_mode           rali mode (1/2/3)                                 [required]
+  --rocal_mode           rocal mode (1/2/3)                                 [required]
   --label               labels text file                                  [required]
   --output_dir          output dir to store ADAT results                  [required]
   --image_dir           image directory for analysis                      [required]
@@ -150,11 +144,11 @@ usage: python mivisionx_validation_tool.py 	[-h]
 usage: python mivisionx_validation_tool.py
 ```
 
-<p align="center"><img width="75%" src="../../docs/images/validation-1.png" /></p>
+<p align="center"><img width="75%" src="https://raw.githubusercontent.com/ROCm/MIVisionX/master/docs/data/validation-1.png" /></p>
 
 ## Supported Pre-Trained Model Formats
 
-<p align="center"><img width="50%" src="https://raw.githubusercontent.com/GPUOpen-ProfessionalCompute-Libraries/MIVisionX/master/docs/images/modelCompilerFrameWorks.png" /></p>
+<p align="center"><img width="50%" src="https://raw.githubusercontent.com/ROCm/MIVisionX/master/docs/data/modelCompilerFrameWorks.png" /></p>
 
 * Caffe
 * NNEF
@@ -166,7 +160,7 @@ usage: python mivisionx_validation_tool.py
 
 #### Run SqueezeNet on sample images
 
-<p align="center"><img width="40%" src="../../docs/images/sample-1-1.png" /></p>
+<p align="center"><img width="40%" src="https://raw.githubusercontent.com/ROCm/MIVisionX/master/docs/data/sample-1-1.png" /></p>
 
 * **Step 1:** Clone MIVisionX Validation Tool Project
 
@@ -178,7 +172,7 @@ usage: python mivisionx_validation_tool.py
 	**Note:**
 
   + MIVisionX needs to be pre-installed
-  + MIVisionX Model Compiler & Optimizer scripts are at `/opt/rocm/mivisionx/model_compiler/python/`
+  + MIVisionX Model Compiler & Optimizer scripts are at `/opt/rocm/libexec/mivisionx/model_compiler/python/`
   + ONNX model conversion requires ONNX install using `pip install onnx` 	
 
 * **Step 2:** Download pre-trained SqueezeNet ONNX model from [ONNX Model Zoo](https://github.com/onnx/models#open-neural-network-exchange-onnx-model-zoo) - [SqueezeNet Model](https://s3.amazonaws.com/download.onnx/models/opset_8/squeezenet.tar.gz)
@@ -191,7 +185,7 @@ usage: python mivisionx_validation_tool.py
   **Note:** pre-trained model - `squeezenet/model.onnx`
 	
 
-<p align="center"><img width="100%" src="../../docs/images/sample-1-3.png" /></p>
+<p align="center"><img width="100%" src="https://raw.githubusercontent.com/ROCm/MIVisionX/master/docs/data/sample-1-3.png" /></p>
 
 * **Step 3:** Use the command below to run the inference validation tool
 
@@ -199,26 +193,26 @@ usage: python mivisionx_validation_tool.py
 
     ``` 
 	cd ~/sample-1/MIVisionX-validation-tool/
-	export PATH=$PATH:/opt/rocm/mivisionx/bin
-	export LD_LIBRARY_PATH=$LD_LIBRARY_PATH:/opt/rocm/mivisionx/lib:/opt/rocm/rpp/lib
+	export PATH=$PATH:/opt/rocm/bin
+	export LD_LIBRARY_PATH=$LD_LIBRARY_PATH:/opt/rocm/lib
 	python mivisionx_validation_tool.py -h
     ```
 
   + Run SqueezeNet Inference validation tool
 
     ``` 
-	python mivisionx_validation_tool.py --model_format onnx --model_name SqueezeNet --model ~/sample-1/squeezenet/model.onnx --model_input_dims 3,224,224 --model_output_dims 1000,1,1 --model_batch_size 64 --rali_mode 1 --label ./sample/labels.txt --output_dir ~/sample-1/ --image_dir ../../data/images/AMD-tinyDataSet/ --image_val ./sample/AMD-tinyDataSet-val.txt --hierarchy ./sample/hierarchy.csv --replace yes
+	python mivisionx_validation_tool.py --model_format onnx --model_name SqueezeNet --model ~/sample-1/squeezenet/model.onnx --model_input_dims 3,224,224 --model_output_dims 1000,1,1 --model_batch_size 64 --rocal_mode 1 --label ./sample/labels.txt --output_dir ~/sample-1/ --image_dir ../../data/images/AMD-tinyDataSet/ --image_val ./sample/AMD-tinyDataSet-val.txt --hierarchy ./sample/hierarchy.csv --replace yes
     ```
 
-<p align="center"><img width="100%" src="../../docs/images/sample-1-4.png" /></p>
+<p align="center"><img width="100%" src="https://raw.githubusercontent.com/ROCm/MIVisionX/master/docs/data/sample-1-4.png" /></p>
 
-<p align="center"><img width="100%" src="../../docs/images/sample-1-5.png" /></p>
+<p align="center"><img width="100%" src="https://raw.githubusercontent.com/ROCm/MIVisionX/master/docs/data/sample-1-5.png" /></p>
 
 ### Sample 2 - Using Pre-Trained Caffe Model
 
 ### Run VGG 16 on sample images
 
-<p align="center"><img width="40%" src="../../docs/images/sample-2-1.png" /></p>
+<p align="center"><img width="40%" src="https://raw.githubusercontent.com/ROCm/MIVisionX/master/docs/data/sample-2-1.png" /></p>
 
 * **Step 1:** Clone MIVisionX Inference Validation Tool Project
 
@@ -230,7 +224,7 @@ usage: python mivisionx_validation_tool.py
   **Note:**
 
   + MIVisionX needs to be pre-installed
-  + MIVisionX Model Compiler & Optimizer scripts are at `/opt/rocm/mivisionx/model_compiler/python/`
+  + MIVisionX Model Compiler & Optimizer scripts are at `/opt/rocm/libexec/mivisionx/model_compiler/python/`
 
 * **Step 2:** Download pre-trained VGG 16 caffe model - [VGG_ILSVRC_16_layers.caffemodel](http://www.robots.ox.ac.uk/~vgg/software/very_deep/caffe/VGG_ILSVRC_16_layers.caffemodel)
 
@@ -244,24 +238,24 @@ usage: python mivisionx_validation_tool.py
 
     ``` 
 	cd ~/sample-2/MIVisionX-validation-tool/
-	export PATH=$PATH:/opt/rocm/mivisionx/bin
-	export LD_LIBRARY_PATH=$LD_LIBRARY_PATH:/opt/rocm/mivisionx/lib:/opt/rocm/rpp/lib
+	export PATH=$PATH:/opt/rocm/bin
+	export LD_LIBRARY_PATH=$LD_LIBRARY_PATH:/opt/rocm/lib
 	python mivisionx_validation_tool.py -h
     ```
 
   + Run VGGNet-16 Inference Validation Tool
 
     ``` 
-	python mivisionx_validation_tool.py --model_format caffe --model_name VggNet-16-Caffe --model ~/sample-2/VGG_ILSVRC_16_layers.caffemodel --model_input_dims 3,224,224 --model_output_dims 1000,1,1 --model_batch_size 64 --rali_mode 1 --label ./sample/labels.txt --output_dir ~/sample-2/ --image_dir ../../data/images/AMD-tinyDataSet/ --image_val ./sample/AMD-tinyDataSet-val.txt --hierarchy ./sample/hierarchy.csv --replace yes
+	python mivisionx_validation_tool.py --model_format caffe --model_name VggNet-16-Caffe --model ~/sample-2/VGG_ILSVRC_16_layers.caffemodel --model_input_dims 3,224,224 --model_output_dims 1000,1,1 --model_batch_size 64 --rocal_mode 1 --label ./sample/labels.txt --output_dir ~/sample-2/ --image_dir ../../data/images/AMD-tinyDataSet/ --image_val ./sample/AMD-tinyDataSet-val.txt --hierarchy ./sample/hierarchy.csv --replace yes
     ```
 
-<p align="center"><img width="100%" src="../../docs/images/sample-2-2.png" /></p>
+<p align="center"><img width="100%" src="https://raw.githubusercontent.com/ROCm/MIVisionX/master/docs/data/sample-2-2.png" /></p>
 
 ## Sample 3 - Using Pre-Trained NNEF Model
 
 ### Run VGG 16 on sample images
 
-<p align="center"><img width="40%" src="../../docs/images/sample-3-1.png" /></p>
+<p align="center"><img width="40%" src="https://raw.githubusercontent.com/ROCm/MIVisionX/master/docs/data/sample-3-1.png" /></p>
 
 * **Step 1:** Clone MIVisionX Inference Validation Tool Project
 
@@ -273,7 +267,7 @@ usage: python mivisionx_validation_tool.py
   **Note:**
 
   + MIVisionX needs to be pre-installed
-  + MIVisionX Model Compiler & Optimizer scripts are at `/opt/rocm/mivisionx/model_compiler/python/`
+  + MIVisionX Model Compiler & Optimizer scripts are at `/opt/rocm/libexec/mivisionx/model_compiler/python/`
   + NNEF model conversion requires [NNEF python parser](https://github.com/KhronosGroup/NNEF-Tools/tree/master/parser#nnef-parser-project) installed
 
 * **Step 2:** Download pre-trained VGG 16 NNEF model
@@ -290,17 +284,17 @@ usage: python mivisionx_validation_tool.py
 
     ``` 
 	cd ~/sample-3/MIVisionX-validation-tool/
-	export PATH=$PATH:/opt/rocm/mivisionx/bin
-	export LD_LIBRARY_PATH=$LD_LIBRARY_PATH:/opt/rocm/mivisionx/lib:/opt/rocm/rpp/lib
+	export PATH=$PATH:/opt/rocm/bin
+	export LD_LIBRARY_PATH=$LD_LIBRARY_PATH:/opt/rocm/lib
 	python mivisionx_validation_tool.py -h
     ```
 
   + Run VGGNet-16 Inference Validation Tool
 
     ``` 
-	python mivisionx_validation_tool.py --model_format nnef --model_name VggNet-16-NNEF --model ~/sample-3/vgg16/ --model_input_dims 3,224,224 --model_output_dims 1000,1,1 --model_batch_size 64 --rali_mode 1 --label ./sample/labels.txt --output_dir ~/sample-3/ --image_dir ../../data/images/AMD-tinyDataSet/ --image_val ./sample/AMD-tinyDataSet-val.txt --hierarchy ./sample/hierarchy.csv --replace yes
+	python mivisionx_validation_tool.py --model_format nnef --model_name VggNet-16-NNEF --model ~/sample-3/vgg16/ --model_input_dims 3,224,224 --model_output_dims 1000,1,1 --model_batch_size 64 --rocal_mode 1 --label ./sample/labels.txt --output_dir ~/sample-3/ --image_dir ../../data/images/AMD-tinyDataSet/ --image_val ./sample/AMD-tinyDataSet-val.txt --hierarchy ./sample/hierarchy.csv --replace yes
     ```
 
 * **Preprocessing the model:** Use the --add/--multiply option to preprocess the input images
 
-		python mivisionx_validation_tool.py --model_format nnef --model_name VggNet-16-NNEF --model ~/sample-3/vgg16/ --model_input_dims 3,224,224 --model_output_dims 1000,1,1 --model_batch_size 64 --rali_mode 1 --label ./sample/labels.txt --output_dir ~/sample-3/ --image_dir ../../data/images/AMD-tinyDataSet/ --image_val ./sample/AMD-tinyDataSet-val.txt --hierarchy ./sample/hierarchy.csv --replace yes --add [-2.1179,-2.0357,-1.8044] --multiply [0.0171,0.0175,0.0174]
+		python mivisionx_validation_tool.py --model_format nnef --model_name VggNet-16-NNEF --model ~/sample-3/vgg16/ --model_input_dims 3,224,224 --model_output_dims 1000,1,1 --model_batch_size 64 --rocal_mode 1 --label ./sample/labels.txt --output_dir ~/sample-3/ --image_dir ../../data/images/AMD-tinyDataSet/ --image_val ./sample/AMD-tinyDataSet-val.txt --hierarchy ./sample/hierarchy.csv --replace yes --add [-2.1179,-2.0357,-1.8044] --multiply [0.0171,0.0175,0.0174]

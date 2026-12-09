@@ -1,5 +1,5 @@
 /*
-Copyright (c) 2015 - 2022 Advanced Micro Devices, Inc. All rights reserved.
+Copyright (c) 2015 - 2024 Advanced Micro Devices, Inc. All rights reserved.
 
 Permission is hereby granted, free of charge, to any person obtaining a copy
 of this software and associated documentation files (the "Software"), to deal
@@ -165,19 +165,14 @@ int agoGpuAllocBuffers(AgoGraph * graph)
     // get data groups (Gd)
     auto getMemObjectType = [=](AgoData * data) -> cl_mem_object_type {
         cl_mem_object_type obj_type = CL_MEM_OBJECT_BUFFER;
-        if (data->ref.type == VX_TYPE_LUT && data->u.lut.type == VX_TYPE_UINT8)
-            obj_type = CL_MEM_OBJECT_IMAGE1D;
         return (vx_uint32)obj_type;
     };
 #elif ENABLE_HIP
     auto getMemObjectType = [=](AgoData * data) -> vx_uint32 {
         vx_uint32 obj_type = HIP_MEM_KIND_BUFFER;
-        if (data->ref.type == VX_TYPE_LUT && data->u.lut.type == VX_TYPE_UINT8)
-            obj_type = HIP_MEM_KIND_IMAGE1D;
         return (vx_uint32)obj_type;
     };
 #endif
-
     auto getMemObjectSize = [=](AgoData * data) -> size_t {
         return data->gpu_buffer_offset + data->size;
     };
@@ -282,7 +277,6 @@ int agoGpuAllocBuffers(AgoGraph * graph)
                 else {
                     Gd[j][i]->opencl_buffer = Gd[j][k]->opencl_buffer;
                 }
-                Gd[j][i]->gpu_buffer_offset = Gd[j][k]->gpu_buffer_offset;
             }
         }
 #else
@@ -298,7 +292,6 @@ int agoGpuAllocBuffers(AgoGraph * graph)
                 else {
                     Gd[j][i]->hip_memory = Gd[j][k]->hip_memory;
                 }
-                Gd[j][i]->gpu_buffer_offset = Gd[j][k]->gpu_buffer_offset;
             }
         }
 #endif
@@ -390,8 +383,19 @@ static int agoOptimizeDramaAllocGpuResources(AgoGraph * graph)
                 return -1;
             }
         }
-        // create stream for graph
-        graph->hip_stream0 = context->hip_stream;
+        // create a seperate stream for graph 
+        hipError_t err = hipStreamCreate(&graph->hip_stream0);
+        if (err != hipSuccess) {
+            agoAddLogEntry(NULL, VX_FAILURE, "ERROR: hipStreamCreate(%p) => %d (failed) for graph => dev%d\n", graph->hip_stream0, err, context->hip_device_id);
+            return -1;
+        }
+        //Force creation of the underlying HW queue associated with the HIP stream created above here;
+        // otherwise, the HW queue creation will be delayed until this stream is used in the graph
+        err = hipDeviceSynchronize();
+        if (err != hipSuccess) {
+            agoAddLogEntry(NULL, VX_FAILURE, "ERROR: hipDeviceSynchronize => %d (failed)\n", err);
+            return -1;
+        }
 #endif
     }
 
@@ -761,10 +765,10 @@ static int agoOptimizeDramaAllocMergeSuperNodes(AgoGraph * graph)
                 auto data = node->paramList[i];
                 if (data) {
                     auto it = std::find(superNodeInfo->inputList.begin(), superNodeInfo->inputList.end(), data);
-                    if (it == superNodeInfo->inputList.end() && (node->parameters[i].direction == VX_INPUT || node->parameters[i].direction == VX_BIDIRECTIONAL))
+                    if (it == superNodeInfo->inputList.end() && (node->parameters[i].direction == VX_INPUT || node->parameters[i].direction == (vx_direction_e)VX_BIDIRECTIONAL))
                         superNodeInfo->inputList.push_back(data);
                     it = std::find(superNodeInfo->outputList.begin(), superNodeInfo->outputList.end(), data);
-                    if (it == superNodeInfo->outputList.end() && (node->parameters[i].direction == VX_OUTPUT || node->parameters[i].direction == VX_BIDIRECTIONAL))
+                    if (it == superNodeInfo->outputList.end() && (node->parameters[i].direction == VX_OUTPUT || node->parameters[i].direction == (vx_direction_e)VX_BIDIRECTIONAL))
                         superNodeInfo->outputList.push_back(data);
                 }
             }
@@ -901,14 +905,14 @@ int agoOptimizeDramaAlloc(AgoGraph * agraph)
     // make sure all buffers are allocated and initialized
     for (AgoData * adata = agraph->dataList.head; adata; adata = adata->next) {
         if (agoAllocData(adata)) {
-            vx_char name[256]; agoGetDataName(name, adata);
+            vx_char name[1024]; agoGetDataName(name, adata);
             agoAddLogEntry(&adata->ref, VX_FAILURE, "ERROR: agoOptimizeDramaAlloc: data allocation failed for %s\n", name);
             return -1;
         }
     }
     for (AgoData * adata = agraph->ref.context->dataList.head; adata; adata = adata->next) {
         if (agoAllocData(adata)) {
-            vx_char name[256]; agoGetDataName(name, adata);
+            vx_char name[1024]; agoGetDataName(name, adata);
             agoAddLogEntry(&adata->ref, VX_FAILURE, "ERROR: agoOptimizeDramaAlloc: data allocation failed for %s\n", name);
             return -1;
         }

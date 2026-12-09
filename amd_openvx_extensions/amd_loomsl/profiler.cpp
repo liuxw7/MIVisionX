@@ -1,3 +1,25 @@
+/*
+Copyright (c) 2017 - 2024 Advanced Micro Devices, Inc. All rights reserved.
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in
+all copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT.  IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
+THE SOFTWARE.
+*/
+
 #define _CRT_SECURE_NO_WARNINGS
 #define _CRT_SECURE_NO_DEPRECATE
 #include "profiler.h"
@@ -108,9 +130,9 @@ static void dump_profile_log()
 #endif
 	char profiler[1024] = "LoomSL-Visual-Profile/LoomSL-profile";
 	char textBuffer[1024];
-	if (ls_getEnvironmentVariable("VISUAL_PROFILER_LOCATION", textBuffer, sizeof(textBuffer))){sprintf(profiler, "%s/LoomSL-profile", textBuffer);}
-	char plogfile[1024]; sprintf(plogfile, "%s-data.log", profiler);
-	char phtmfile[1024]; sprintf(phtmfile, "%s-visual.html", profiler);
+	if (ls_getEnvironmentVariable("VISUAL_PROFILER_LOCATION", textBuffer, sizeof(textBuffer))){snprintf(profiler, sizeof(profiler), "%s/LoomSL-profile", textBuffer);}
+	char plogfile[1024]; snprintf(plogfile, sizeof(plogfile), "%s-data.log", profiler);
+	char phtmfile[1024]; snprintf(phtmfile, sizeof(phtmfile), "%s-visual.html", profiler);
 	FILE * fp = fopen(plogfile, "w"); if (!fp) { ls_printf("ERROR: unable to create '%s'\n", plogfile); return; }
 	FILE * fh = fopen(phtmfile, "w"); if (!fh) { ls_printf("ERROR: unable to create '%s'\n", phtmfile); return; }
 
@@ -178,7 +200,7 @@ static void dump_profile_log()
 			for (int j = k + 1; j < profiler_count; j++) {
 				if ((profiler_data[k] ^ profiler_data[j]) == 2) {
 					union { __int64 a; int b[2]; } u; u.a = profiler_clock[j];
-					sprintf(data, " DATA[%d,%d]", u.b[0], u.b[1]);
+					snprintf(data, sizeof(data), " DATA[%d,%d]", u.b[0], u.b[1]);
 				}
 				if ((profiler_data[k] ^ profiler_data[j]) == 1) {
 					float fclockj = (float)(profiler_clock[j] - profiler_clock[0])*1000.0f / freq;

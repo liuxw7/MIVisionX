@@ -1,5 +1,5 @@
 /*
-Copyright (c) 2015 - 2022 Advanced Micro Devices, Inc. All rights reserved.
+Copyright (c) 2015 - 2024 Advanced Micro Devices, Inc. All rights reserved.
 
 Permission is hereby granted, free of charge, to any person obtaining a copy
 of this software and associated documentation files (the "Software"), to deal
@@ -95,7 +95,7 @@ vx_status initialize_ffmpeg()
     initialized = true;
     av_log_set_callback(av_log_callback);
     av_log_set_level(AV_LOG_ERROR);
-    av_register_all();
+    //av_register_all();        // this is depracated from FFMpeg >4.0 
   }
   return VX_SUCCESS;
 }

@@ -1,5 +1,5 @@
 /* 
-Copyright (c) 2015 - 2022 Advanced Micro Devices, Inc. All rights reserved.
+Copyright (c) 2015 - 2024 Advanced Micro Devices, Inc. All rights reserved.
  
 Permission is hereby granted, free of charge, to any person obtaining a copy
 of this software and associated documentation files (the "Software"), to deal
@@ -296,7 +296,7 @@ CVxParameter * CreateDataObject(vx_context context, vx_graph graph, std::map<std
 			}
 			enum_name[j] = '\0';
 			strcpy(description, "scalar:enum,%s");
-			sprintf(desc2, description, enum_name);
+			snprintf(desc2, sizeof(desc2), description, enum_name);
 			CVxParamScalar *this_scalar = new CVxParamScalar();
 			this_scalar->SetCaptureFrameStart(captureFrameStart);
 			int status = this_scalar->Initialize(context, graph, desc2);

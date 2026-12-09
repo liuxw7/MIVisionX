@@ -1,424 +1,358 @@
 [![MIT licensed](https://img.shields.io/badge/license-MIT-blue.svg)](https://opensource.org/licenses/MIT)
-[![doc](https://img.shields.io/badge/doc-readthedocs-blueviolet)](https://gpuopen-professionalcompute-libraries.github.io/MIVisionX/)
-[![Build Status](https://travis-ci.com/GPUOpen-ProfessionalCompute-Libraries/MIVisionX.svg?branch=master)](https://travis-ci.com/GPUOpen-ProfessionalCompute-Libraries/MIVisionX)
+[![doc](https://img.shields.io/badge/doc-readthedocs-blueviolet)](https://rocm.docs.amd.com/projects/MIVisionX/en/latest/)
 
-<p align="center"><img width="70%" src="docs/images/MIVisionX.png" /></p>
+<p align="center"><img width="70%" src="https://raw.githubusercontent.com/ROCm/MIVisionX/master/docs/data/MIVisionX.png" /></p>
 
-MIVisionX toolkit is a set of comprehensive computer vision and machine intelligence libraries, utilities, and applications bundled into a single toolkit. AMD MIVisionX delivers highly optimized open-source implementation of the <a href="https://www.khronos.org/openvx/" target="_blank">Khronos OpenVX&trade;</a> and OpenVX&trade; Extensions along with Convolution Neural Net Model Compiler & Optimizer supporting <a href="https://onnx.ai/" target="_blank">ONNX</a>, and <a href="https://www.khronos.org/nnef" target="_blank">Khronos NNEF&trade;</a> exchange formats. The toolkit allows for rapid prototyping and deployment of optimized computer vision and machine learning inference workloads on a wide range of computer hardware, including small embedded x86 CPUs, APUs, discrete GPUs, and heterogeneous servers.
+> [!NOTE]
+> The published documentation is available at [MIVisionX](https://rocm.docs.amd.com/projects/MIVisionX/en/latest/index.html) in an organized, easy-to-read format, with search and a table of contents. The documentation source files reside in the `docs` folder of this repository. As with all ROCm projects, the documentation is open source. For more information on contributing to the documentation, see [Contribute to ROCm documentation](https://rocm.docs.amd.com/en/latest/contribute/contributing.html).
 
-#### Latest Release
+MIVisionX toolkit is a set of comprehensive computer vision and machine intelligence libraries, utilities, and applications bundled into a single toolkit. AMD MIVisionX delivers highly optimized conformant open-source implementation of the <a href="https://www.khronos.org/openvx/" target="_blank">Khronos OpenVX&trade;</a> and OpenVX&trade; Extensions along with Convolution Neural Net Model Compiler & Optimizer supporting <a href="https://onnx.ai/" target="_blank">ONNX</a>, and <a href="https://www.khronos.org/nnef" target="_blank">Khronos NNEF&trade;</a> exchange formats. The toolkit allows for rapid prototyping and deployment of optimized computer vision and machine learning inference workloads on a wide range of computer hardware, including small embedded x86 CPUs, APUs, discrete GPUs, and heterogeneous servers.
 
-[![GitHub tag (latest SemVer)](https://img.shields.io/github/v/tag/GPUOpen-ProfessionalCompute-Libraries/MIVisionX?style=for-the-badge)](https://github.com/GPUOpen-ProfessionalCompute-Libraries/MIVisionX/releases)
+#### Latest release
 
-## Table of Contents
-- [Table of Contents](#table-of-contents)
-- [AMD OpenVX](#amd-openvx)
-- [AMD OpenVX Extensions](#amd-openvx-extensions)
-- [Applications](#applications)
-- [Neural Net Model Compiler & Optimizer](#neural-net-model-compiler--optimizer)
-- [rocAL](#rocal)
-- [Toolkit](#toolkit)
-- [Utilities](#utilities)
-- [Prerequisites](#prerequisites)
-  - [Hardware](#hardware)
-  - [Operating System](#operating-system)
-    - [Windows](#windows)
-    - [macOS](#macos)
-    - [Linux](#linux)
-      - [Prerequisites setup script for Linux - `MIVisionX-setup.py`](#prerequisites-setup-script-for-linux---mivisionx-setuppy)
-        - [Prerequisites for running the script](#prerequisites-for-running-the-script)
-- [Build & Install MIVisionX](#build--install-mivisionx)
-  - [Windows](#windows-1)
-    - [Using .msi packages](#using-msi-packages)
-    - [Using `Visual Studio`](#using-visual-studio)
-  - [macOS](#macos-1)
-  - [Linux](#linux-1)
-    - [Using `apt-get` / `yum`](#using-apt-get--yum)
-    - [Using `MIVisionX-setup.py`](#using-mivisionx-setuppy)
-- [Verify the Installation](#verify-the-installation)
-  - [Linux / macOS](#linux--macos)
-  - [Windows](#windows-2)
-- [Docker](#docker)
-  - [MIVisionX Docker](#mivisionx-docker)
-  - [Docker Workflow Sample on Ubuntu `18.04` / `20.04`](#docker-workflow-sample-on-ubuntu-1804--2004)
-    - [Prerequisites](#prerequisites-1)
-    - [Workflow](#workflow)
-- [Technical Support](#technical-support)
-- [Release Notes](#release-notes)
-  - [Latest Release](#latest-release-1)
-  - [Changelog](#changelog)
-  - [Tested configurations](#tested-configurations)
-  - [Known issues](#known-issues)
-- [MIVisionX Dependency Map](#mivisionx-dependency-map)
+[![GitHub tag (latest SemVer)](https://img.shields.io/github/v/tag/ROCm/MIVisionX?style=for-the-badge)](https://github.com/ROCm/MIVisionX/releases)
 
-## AMD OpenVX
+## AMD OpenVX&trade;
 
-<p align="center"><img width="30%" src="docs/images/OpenVX_logo.png" /></p>
+<p align="center"><img width="30%" src="https://raw.githubusercontent.com/ROCm/MIVisionX/master/docs/data/OpenVX_logo.png" /></p>
 
-[AMD OpenVX](amd_openvx#amd-openvx-amd_openvx) is a highly optimized open source implementation of the <a href="https://www.khronos.org/registry/OpenVX/specs/1.3/html/OpenVX_Specification_1_3.html" target="_blank">Khronos OpenVX&trade; 1.3</a> computer vision specification. It allows for rapid prototyping as well as fast execution on a wide range of computer hardware, including small embedded x86 CPUs and large workstation discrete GPUs.
+[AMD OpenVX&trade;](amd_openvx/README.md) is a highly optimized conformant open source implementation of the <a href="https://www.khronos.org/registry/OpenVX/specs/1.3/html/OpenVX_Specification_1_3.html" target="_blank">Khronos OpenVX&trade; 1.3</a> computer vision specification. It allows for rapid prototyping as well as fast execution on a wide range of computer hardware, including small embedded x86 CPUs and large workstation discrete GPUs.
 
-<a href="https://www.khronos.org/registry/OpenVX/specs/1.0.1/html/index.html" target="_blank">Khronos OpenVX&trade; 1.0.1</a> conformant implementation is available in [MIVisionX Lite](https://github.com/GPUOpen-ProfessionalCompute-Libraries/MIVisionX/tree/openvx-1.0.1)
+<a href="https://www.khronos.org/registry/OpenVX/specs/1.0.1/html/index.html" target="_blank">Khronos OpenVX&trade; 1.0.1</a> conformant implementation is available in [MIVisionX Lite](https://github.com/ROCm/MIVisionX/tree/openvx-1.0.1)
 
-## AMD OpenVX Extensions
+## AMD OpenVX&trade; Extensions
 
-The OpenVX framework provides a mechanism to add new vision functionality to OpenVX by vendors. This project has below mentioned OpenVX [modules](amd_openvx_extensions#amd-openvx-extensions-amd_openvx_extensions) and utilities to extend [amd_openvx](amd_openvx#amd-openvx-amd_openvx), which contains the AMD OpenVX Core Engine.
+The OpenVX framework provides a mechanism to add new vision functionality to OpenVX by vendors. This project has below listed OpenVX [modules](amd_openvx_extensions/README.md) and utilities to extend [amd_openvx](amd_openvx/README.md), which contains the AMD OpenVX&trade; Core Engine.
 
-<p align="center"><img width="70%" src="docs/images/MIVisionX-OpenVX-Extensions.png" /></p>
+<p align="center"><img width="70%" src="https://raw.githubusercontent.com/ROCm/MIVisionX/master/docs/data/MIVisionX-OpenVX-Extensions.png" /></p>
 
-* [amd_loomsl](amd_openvx_extensions/amd_loomsl): AMD Radeon Loom stitching library for live 360 degree video applications
-* [amd_media](amd_openvx_extensions/amd_media): `vx_amd_media` is an OpenVX AMD media extension module for encode and decode
-* [amd_nn](amd_openvx_extensions/amd_nn#openvx-neural-network-extension-library-vx_nn): OpenVX neural network module
-* [amd_opencv](amd_openvx_extensions/amd_opencv#amd-module-for-opencv-interop-from-openvx-vx_opencv): OpenVX module that implements a mechanism to access OpenCV functionality as OpenVX kernels
-* [amd_rpp](amd_openvx_extensions/amd_rpp): OpenVX extension providing an interface to some of the [RPP](https://github.com/GPUOpen-ProfessionalCompute-Libraries/rpp)'s (Radeon Performance Primitives) functions. This extension is used to enable [rocAL](rocAL/README.md) to perform image augmentation.
-* [amd_winml](amd_openvx_extensions/amd_winml#amd-winml-extension): WinML extension will allow developers to import a pre-trained ONNX model into an OpenVX graph and add hundreds of different pre & post processing `vision` / `generic` / `user-defined` functions, available in OpenVX and OpenCV interop, to the input and output of the neural net model. This will allow developers to build an end to end application for inference.
+* [amd_loomsl](amd_openvx_extensions/amd_loomsl/README.md): AMD Loom stitching library for live 360 degree video applications
+
+* [amd_media](amd_openvx_extensions/amd_media/README.md): AMD media extension module is for encode and decode applications
+
+* [amd_migraphx](amd_openvx_extensions/amd_migraphx/README.md): AMD MIGraphX extension integrates the <a href="https://github.com/ROCmSoftwarePlatform/AMDMIGraphX#amd-migraphx" target="_blank"> AMD's MIGraphx </a> into an OpenVX graph. This extension allows developers to combine the vision funcions in OpenVX with the MIGraphX and build an end-to-end application for inference
+
+* [amd_nn](amd_openvx_extensions/amd_nn/README.md): OpenVX neural network module
+
+* [amd_opencv](amd_openvx_extensions/amd_opencv/README.md): OpenVX module that implements a mechanism to access OpenCV functionality as OpenVX kernels
+
+* [amd_rpp](amd_openvx_extensions/amd_rpp/README.md): OpenVX extension providing an interface to some of the [ROCm Performance Primitives](https://github.com/ROCm/rpp) (RPP) functions. This extension enables [rocAL](https://github.com/ROCm/rocAL) to perform image augmentation
+
+* [amd_winml](amd_openvx_extensions/amd_winml/README.md): AMD WinML extension will allow developers to import a pre-trained ONNX model into an OpenVX graph and add hundreds of different pre & post processing `vision` / `generic` / `user-defined` functions, available in OpenVX and OpenCV interop, to the input and output of the neural net model. This extension aims to help developers to build an end to end application for inference
 
 ## Applications
 
-MIVisionX has several [applications](apps#applications) built on top of OpenVX modules, it uses AMD optimized libraries to build applications that can be used to prototype or use as a model to develop products.
+MIVisionX has several [applications](apps/README.md#applications) built on top of OpenVX modules. These applications can serve as excellent prototypes and samples for developers to build upon.
 
-<p align="center"><img width="90%" src="docs/images/MIVisionX-applications.png" /></p>
+<p align="center"><img width="90%" src="https://raw.githubusercontent.com/ROCm/MIVisionX/master/docs/data/MIVisionX-applications.png" /></p>
 
-* [Bubble Pop](apps/bubble_pop#vx-bubble-pop-sample): This sample application creates bubbles and donuts to pop using OpenVX & OpenCV functionality.
-* [Cloud Inference Application](apps/cloud_inference#cloud-inference-application): This sample application does inference using a client-server system.
-* [Digit Test](apps/dg_test#amd-dgtest): This sample application is used to recognize hand written digits.
-* [Image Augmentation](apps/image_augmentation#image-augmentation-application): This sample application demonstrates the basic usage of rocAL's C API to load JPEG images from the disk and modify them in different possible ways and displays the output images.
-* [MIVisionX Inference Analyzer](apps/mivisionx_inference_analyzer#mivisionx-python-inference-analyzer): This sample application uses pre-trained `ONNX` / `NNEF` / `Caffe` models to analyze and summarize images.
-* [MIVisionX OpenVX Classsification](apps#mivisionx-openvx-classsification): This sample application shows how to run supported pre-trained caffe models with MIVisionX RunTime.
-* [MIVisionX Validation Tool](apps/mivisionx_validation_tool#mivisionx-python-ml-model-validation-tool): This sample application uses pre-trained `ONNX` / `NNEF` / `Caffe` models to analyze, summarize and validate models.
-* [MIVisionX WinML Classification](apps#mivisionx-winml-classification): This sample application shows how to run supported ONNX models with MIVisionX RunTime on Windows.
-* [MIVisionX WinML YoloV2](apps#mivisionx-winml-yolov2): This sample application shows how to run tiny yolov2(20 classes) with MIVisionX RunTime on Windows.
-* [Optical Flow](apps/optical_flow#openvx-samples): This sample application creates an OpenVX graph to run Optical Flow on a video/live.
-* [External Applications](apps#external-application)
+## Neural network model compiler and optimizer
 
-## Neural Net Model Compiler & Optimizer
+<p align="center"><img width="80%" src="https://raw.githubusercontent.com/ROCm/MIVisionX/master/docs/data/modelCompilerWorkflow.png" /></p>
 
-<p align="center"><img width="80%" src="docs/images/modelCompilerWorkflow.png" /></p>
-
-[Neural Net Model Compiler & Optimizer](model_compiler#neural-net-model-compiler--optimizer) converts pre-trained neural net models to MIVisionX runtime code for optimized inference.
-
-## rocAL
-
-The ROCm Augmentation Library - [rocAL](rocAL/README.md) is designed to efficiently decode and process images and videos from a variety of storage formats and modify them through a processing graph programmable by the user.
+[Neural net model compiler and optimizer](model_compiler/README.md#neural-net-model-compiler--optimizer) converts pre-trained neural net models to MIVisionX runtime code for optimized inference.
 
 ## Toolkit
 
-[MIVisionX Toolkit](toolkit), is a comprehensive set of helpful tools for neural net creation, development, training, and deployment. The Toolkit provides you with helpful tools to design, develop, quantize, prune, retrain, and infer your neural network work in any framework. The Toolkit is designed to help you deploy your work to any AMD or 3rd party hardware, from embedded to servers.
+[MIVisionX Toolkit](toolkit/README.md) is a comprehensive set of helpful tools for neural net creation, development, training, and deployment. The Toolkit provides useful tools to design, develop, quantize, prune, retrain, and infer your neural network work in any framework. The Toolkit has been designed to help you deploy your work on any AMD or 3rd party hardware, from embedded to servers.
 
-MIVisionX provides you with tools for accomplishing your tasks throughout the whole neural net life-cycle, from creating a model to deploying them for your target platforms.
+MIVisionX toolkit provides tools for accomplishing your tasks throughout the whole neural net life-cycle, from creating a model to deploying them for your target platforms.
 
 ## Utilities
 
-* [inference_generator](utilities/inference_generator#inference-generator): generate inference library from pre-trained CAFFE models
 * [loom_shell](utilities/loom_shell/README.md#radeon-loomsh): an interpreter to prototype 360 degree video stitching applications using a script
-* [RunVX](utilities/runvx/README.md#amd-runvx): command-line utility to execute OpenVX graph described in GDF text file
+
+* [mv_deploy](utilities/mv_deploy/README.md): consists of a model-compiler and necessary header/.cpp files which are required to run inference for a specific NeuralNet model
+
 * [RunCL](utilities/runcl/README.md#amd-runcl): command-line utility to build, execute, and debug OpenCL programs
+
+* [RunVX](utilities/runvx/README.md#amd-runvx): command-line utility to execute OpenVX graph described in GDF text file
 
 ## Prerequisites
 
 ### Hardware
 
-* **CPU**: [64-bit SSE4.2 or later](https://github.com/RadeonOpenCompute/ROCm#hardware-and-software-support)
-* **GPU**: [GFX7 or later](https://github.com/RadeonOpenCompute/ROCm#hardware-and-software-support) [optional]
-* **APU**: [Carrizo or later](https://github.com/RadeonOpenCompute/ROCm#hardware-and-software-support) [optional]
+* **CPU**: [AMD64](https://rocm.docs.amd.com/projects/install-on-linux/en/latest/reference/system-requirements.html)
+* **GPU**: [AMD Radeon&trade; Graphics](https://rocm.docs.amd.com/projects/install-on-linux/en/latest/reference/system-requirements.html) / [AMD Instinct&trade; Accelerators](https://rocm.docs.amd.com/projects/install-on-linux/en/latest/reference/system-requirements.html) [optional]
+* **APU**: [AMD Radeon&trade; `Mobile`/`Embedded`](https://rocm.docs.amd.com/projects/install-on-linux/en/latest/reference/system-requirements.html) [optional]
 
-  **Note:** Some modules in MIVisionX can be built for `CPU ONLY`. To take advantage of `Advanced Features And Modules` we recommend using `AMD GPUs` or `AMD APUs`.
+> [!IMPORTANT]
+> Some modules in MIVisionX can be built for `CPU ONLY`. To take advantage of `Advanced Features And Modules` we recommend using `AMD GPUs` or `AMD APUs`.
 
-### Operating System
+### Operating Systems
+
+#### Linux
+* Ubuntu - `22.04` / `24.04`
+* RedHat - `8` / `9`
+* SLES - `15-SP7`
 
 #### Windows
+* Windows `10` / `11`
 
-* Windows 10
+#### macOS
+* macOS - Ventura `13` / Sonoma `14` / Sequoia `15`
+
+### Compiler
+* AMD Clang++ Version `18.0.0` or later - installed with ROCm
+>[!NOTE]
+> AMD Clang++ is the preferred cxx compiler, users can change this with the `CMAKE_CXX_COMPILER` variable
+
+### Libraries
+* CMake - Version `3.10` or later
+  ```shell
+  sudo apt install cmake
+  ```
+* HIP
+  ```shell
+  sudo apt install hip-dev
+  ```
+* OpenMP
+  ```shell
+  sudo apt install openmp-extras-dev
+  ```
+* Half-precision floating-point(half) library - Version `1.12.0`
+  ```shell
+  sudo apt install half
+  ```
+* MIOpen
+  ```shell
+  sudo apt install miopen-hip-dev
+  ```
+* MIGraphX
+  ```shell
+  sudo apt install migraphx-dev
+  ```
+* RPP
+  ```shell
+  sudo apt install rpp-dev
+  ```
+* OpenCV - Version `3.X`/`4.X`
+  ```shell
+  sudo apt install libopencv-dev
+  ```
+* pkg-config
+  ```shell
+  sudo apt install pkg-config
+  ```
+* FFmpeg - Version `4.4.2` or later
+  ```shell
+  sudo apt install libavcodec-dev libavformat-dev libavutil-dev libswscale-dev
+  ```
+
+> [!IMPORTANT]
+> * Required compiler support
+>    * C++17
+>    * OpenMP
+>    * Threads
+>
+> * On `Ubuntu 22.04` - Additional package required: `libstdc++-12-dev`
+>
+>  ```shell
+>  sudo apt install libstdc++-12-dev
+>  ```
+
+>[!NOTE]
+> All package installs are shown with the `apt` package manager. Use the appropriate package manager for your operating system.
+
+## Installation instructions
+
+### Linux
+
+The installation process uses the following steps:
+
+* [ROCm-supported hardware](https://rocm.docs.amd.com/projects/install-on-linux/en/latest/reference/system-requirements.html) install verification
+
+* Install ROCm `7.0.0` or later with [amdgpu-install](https://rocm.docs.amd.com/projects/install-on-linux/en/latest/how-to/amdgpu-install.html) with `--usecase=rocm`
+
+>[!IMPORTANT]
+> Use **either** [package install](#package-install) **or** [source install](#source-install) as described below.
+
+#### Package install
+
+Install MIVisionX runtime, development, and test packages. 
+* Runtime package - `mivisionx` only provides the dynamic libraries and executables
+* Development package - `mivisionx-dev`/`mivisionx-devel` provides the libraries, executables, header files, and samples
+* Test package - `mivisionx-test` provides ctest to verify installation
+
+##### Ubuntu
+  ```shell
+  sudo apt-get install mivisionx mivisionx-dev mivisionx-test
+  ```
+##### CentOS / RedHat
+  ```shell
+  sudo yum install mivisionx mivisionx-devel mivisionx-test
+  ```
+##### SLES
+  ```shell
+  sudo zypper install mivisionx mivisionx-devel mivisionx-test
+  ```
+
+> [!IMPORTANT]
+>  * Package install supports `HIP` backend. For OpenCL backend build from source.
+>  * `RedHat`/`SLES` requires `OpenCV` & `FFMPEG` development packages manually installed
+
+#### Source install
+
+##### Prerequisites setup script
+
+For your convenience, we provide the setup script, `MIVisionX-setup.py`, which installs all required dependencies.
+
+  ```shell
+  python MIVisionX-setup.py --directory [setup directory - optional (default:~/)]
+                            --opencv    [OpenCV Version - optional (default for non Ubuntu:4.6.0)]
+                            --neural_net[MIVisionX Neural Net Dependency Install - optional (default:ON) [options:ON/OFF]]
+                            --inference [MIVisionX Inference Dependency Install - optional (default:ON) [options:ON/OFF]]
+                            --developer [Setup Developer Options - optional (default:OFF) [options:ON/OFF]]
+                            --reinstall [Remove previous setup and reinstall (default:OFF)[options:ON/OFF]]
+                            --backend   [MIVisionX Dependency Backend - optional (default:HIP) [options:HIP/OCL/CPU]]
+                            --rocm_path [ROCm Installation Path - optional (default:/opt/rocm ROCm Installation Required)]
+  ```
+
+> [!NOTE]
+> * Install ROCm before running the setup script
+> * This script only needs to be executed once
+> * ROCm upgrade requires the setup script rerun
+
+##### Using MIVisionX-setup.py 
+
+* Clone MIVisionX git repository
+
+  ```shell
+  git clone https://github.com/ROCm/MIVisionX.git
+  ```
+
+> [!IMPORTANT]
+> MIVisionX has support for two GPU backends: **OPENCL** and **HIP**
+
+* Instructions for building MIVisionX with the **HIP** GPU backend (default backend):
+
+    + run the setup script to install all the dependencies required by the **HIP** GPU backend:
+  
+  ```shell
+  cd MIVisionX
+  python MIVisionX-setup.py
+  ```
+
+    + run the below commands to build MIVisionX with the **HIP** GPU backend:
+
+  ```shell
+  mkdir build-hip
+  cd build-hip
+  cmake ../
+  make -j8
+  sudo make install
+  ```
+
+    + run tests - [test option instructions](https://github.com/ROCm/MIVisionX/wiki/CTest)
+
+  ```shell
+  make test
+  ```
+
+* Instructions for building MIVisionX with [**OPENCL** GPU backend](https://github.com/ROCm/MIVisionX/wiki/OpenCL-Backend)
+
+### Windows
+
 * Windows SDK
 * Visual Studio 2019 or later
 * Install the latest AMD [drivers](https://www.amd.com/en/support)
 * Install [OpenCL SDK](https://github.com/GPUOpen-LibrariesAndSDKs/OCL-SDK/releases/tag/1.0)
-* Install [OpenCV 4.5.5](https://github.com/opencv/opencv/releases/tag/4.5.5)
+* Install [OpenCV 4.6.0](https://github.com/opencv/opencv/releases/tag/4.6.0)
   + Set `OpenCV_DIR` environment variable to `OpenCV/build` folder
   + Add `%OpenCV_DIR%\x64\vc14\bin` or `%OpenCV_DIR%\x64\vc15\bin` to your `PATH`
 
-#### macOS
-
-* Install [Homebrew](https://brew.sh)
-* Install [CMake](https://cmake.org)
-* Install OpenCV `3`/`4`
-
-  **Note:** macOS [build instructions](https://github.com/GPUOpen-ProfessionalCompute-Libraries/MIVisionX/wiki/macOS#macos-build-instructions)
-
-#### Linux
-
-* Linux distribution
-  + **Ubuntu** - `18.04` / `20.04`
-  + **CentOS** - `7` / `8`
-* Install [ROCm](https://rocmdocs.amd.com/en/latest/Installation_Guide/Installation-Guide.html)
-* CMake 3.0 or later
-* ROCm CMake, MIOpenGEMM & MIOpen for `Neural Net Extensions` ([vx_nn](amd_openvx_extensions/amd_nn#openvx-neural-network-extension-library-vx_nn))
-* Qt Creator for [Cloud Inference Client](apps/cloud_inference/client_app/README.md)
-* [Protobuf](https://github.com/google/protobuf) for inference generator & model compiler
-  + install `libprotobuf-dev` and `protobuf-compiler` needed for vx_nn
-* [OpenCV 4.5.5](https://github.com/opencv/opencv/releases/tag/4.5.5)
-  + Set `OpenCV_DIR` environment variable to `OpenCV/build` folder
-* [FFMPEG n4.0.4](https://github.com/FFmpeg/FFmpeg/releases/tag/n4.0.4)
-  + FFMPEG is required for amd_media & mv_deploy modules
-* [rocAL](rocAL#prerequisites) Prerequisites
-
-##### Prerequisites setup script for Linux - `MIVisionX-setup.py`
-
-For the convenience of the developer, we here provide the setup script which will install all the dependencies required by this project.
-
-  **NOTE:** This script only needs to be executed once.
-
-###### Prerequisites for running the script
-
-* Linux distribution
-  + Ubuntu - `18.04` / `20.04`
-  + CentOS - `7` / `8`
-* [ROCm supported hardware](https://github.com/RadeonOpenCompute/ROCm#hardware-and-software-support)
-* [ROCm](https://rocmdocs.amd.com/en/latest/Installation_Guide/Installation-Guide.html)
-
-  **usage:**
-
-  ```
-  python MIVisionX-setup.py --directory [setup directory - optional (default:~/)]
-                            --opencv    [OpenCV Version - optional (default:4.5.5)]
-                            --miopen    [MIOpen Version - optional (default:2.14.0)]
-                            --miopengemm[MIOpenGEMM Version - optional (default:1.1.5)]
-                            --protobuf  [ProtoBuf Version - optional (default:3.12.0)]
-                            --rpp       [RPP Version - optional (default:0.91)]
-                            --ffmpeg    [FFMPEG V4.0.4 Installation - optional (default:no) [options:yes/no]]
-                            --rocal     [MIVisionX rocAL Dependency Install - optional (default:yes) [options:yes/no]]
-                            --neural_net[MIVisionX Neural Net Dependency Install - optional (default:yes) [options:yes/no]]
-                            --reinstall [Remove previous setup and reinstall (default:no)[options:yes/no]]
-                            --backend   [MIVisionX Dependency Backend - optional (default:HIP) [options:OCL/HIP]]
-                            --rocm_path [ROCm Installation Path - optional (default:/opt/rocm) - ROCm Installation Required]
-  ```
-    **Note:**
-    * **ROCm upgrade** with `sudo apt upgrade` requires the setup script **rerun**.
-    * use `X Window` / `X11` for [remote GUI app control](https://github.com/GPUOpen-ProfessionalCompute-Libraries/MIVisionX/wiki/X-Window-forwarding)
-
-## Build & Install MIVisionX
-
-### Windows
-
-#### Using .msi packages
-
-* [MIVisionX-installer.msi](https://github.com/GPUOpen-ProfessionalCompute-Libraries/MIVisionX/releases): MIVisionX
-* [MIVisionX_WinML-installer.msi](https://github.com/GPUOpen-ProfessionalCompute-Libraries/MIVisionX/releases): MIVisionX for WinML
-
-#### Using `Visual Studio`
-
-* Install [Windows Prerequisites](#windows)
+#### Using Visual Studio
 * Use `MIVisionX.sln` to build for x64 platform
 
-  **NOTE:** `vx_nn` is not supported on `Windows` in this release
+> [!IMPORTANT]
+> Some modules in MIVisionX are only supported on Linux
 
 ### macOS
 
-macOS [build instructions](https://github.com/GPUOpen-ProfessionalCompute-Libraries/MIVisionX/wiki/macOS#macos-build-instructions)
+macOS [build instructions](https://github.com/ROCm/MIVisionX/wiki/macOS#macos-build-instructions)
 
-### Linux
+> [!IMPORTANT]
+> macOS only supports MIVisionX CPU backend on `x86` processors
 
-#### Using `apt-get` / `yum`
-
-* [ROCm supported hardware](https://github.com/RadeonOpenCompute/ROCm#hardware-and-software-support)
-* Install [ROCm](https://rocmdocs.amd.com/en/latest/Installation_Guide/Installation-Guide.html)
-* On `Ubuntu`
-  ```
-  sudo apt-get install mivisionx
-  ```
-* On `CentOS`
-  ```
-  sudo yum install mivisionx
-  ```
-
-  **Note:**
-  * `vx_winml` is not supported on `Linux`
-  * source code will not available with `apt-get` / `yum` install
-  * the installer will copy
-    + executables into `/opt/rocm/mivisionx/bin`
-    + libraries into `/opt/rocm/mivisionx/lib`
-    + OpenVX and module header files into `/opt/rocm/mivisionx/include`
-    + model compiler, toolkit, & samples placed in `/opt/rocm/mivisionx`
-  * Package (.deb & .rpm) install requires `OpenCV v3+` to execute `AMD OpenCV extensions`
-
-#### Using `MIVisionX-setup.py`
-
-* Install [ROCm](https://rocmdocs.amd.com/en/latest/Installation_Guide/Installation-Guide.html)
-* Use the below commands to set up and build MIVisionX
-
-  ```
-  git clone https://github.com/GPUOpen-ProfessionalCompute-Libraries/MIVisionX.git
-  cd MIVisionX
-  ```
-
-  **Note:** MIVisionX has support for two GPU backends: **OPENCL** and **HIP**:
-
-  + Instructions for building MIVisionX with the **HIP** GPU backend (i.e., default GPU backend):
-
-    + run the setup script to install all the dependencies required by the **HIP** GPU backend:
-    ```
-    python MIVisionX-setup.py
-    ```
-
-    + run the below commands to build MIVisionX with the **HIP** GPU backend:
-    ```
-    mkdir build-hip
-    cd build-hip
-    cmake ../
-    make -j8
-    sudo make install
-    ```
-
-  + Instructions for building MIVisionX with **OPENCL** GPU backend:
-
-    + run the setup script to install all the dependencies required by the **OPENCL** GPU backend:
-    ```
-    python MIVisionX-setup.py --reinstall yes --backend OCL
-    ```
-
-    + run the below commands to build MIVisionX with the **OPENCL** GPU backend:
-    ```
-    mkdir build-ocl
-    cd build-ocl
-    cmake -DBACKEND=OPENCL ../
-    make -j8
-    sudo make install
-    ```
-
-  **Note:**
-  + MIVisionX cannot be installed for both GPU backends in the same default folder (i.e., /opt/rocm/mivisionx)
-  if an app interested in installing MIVisionX with both GPU backends, then add **-DCMAKE_INSTALL_PREFIX** in the cmake
-  commands to install MIVisionX with OPENCL and HIP backends into two separate custom folders.
-  + vx_winml is not supported on Linux
-
-## Verify the Installation
+## Verify installation
 
 ### Linux / macOS
 
 * The installer will copy
-  + executables into `/opt/rocm/mivisionx/bin`
-  + libraries into `/opt/rocm/mivisionx/lib`
-  + OpenVX and OpenVX module header files into `/opt/rocm/mivisionx/include`
-  + Apps, Samples, Documents, Model Compiler, and Toolkit are placed into `/opt/rocm/mivisionx`
-* Run the below sample to verify the installation
+  + Executables into `/opt/rocm/bin`
+  + Libraries into `/opt/rocm/lib`
+  + Header files into `/opt/rocm/include/mivisionx`
+  + Apps, & Samples folder into `/opt/rocm/share/mivisionx`
+  + Documents folder into `/opt/rocm/share/doc/mivisionx`
+  + Model Compiler, and Toolkit folder into `/opt/rocm/libexec/mivisionx`
 
+#### Verify with sample application
   **Canny Edge Detection**
 
-  <p align="center"><img width="60%" src="samples/images/canny_image.PNG" /></p>
+  <p align="center"><img width="60%" src="https://raw.githubusercontent.com/ROCm/MIVisionX/master/samples/images/canny_image.PNG" /></p>
 
+  ```shell
+  export PATH=$PATH:/opt/rocm/bin
+  export LD_LIBRARY_PATH=$LD_LIBRARY_PATH:/opt/rocm/lib
+  runvx /opt/rocm/share/mivisionx/samples/gdf/canny.gdf
   ```
-  export PATH=$PATH:/opt/rocm/mivisionx/bin
-  export LD_LIBRARY_PATH=$LD_LIBRARY_PATH:/opt/rocm/mivisionx/lib
-  runvx /opt/rocm/mivisionx/samples/gdf/canny.gdf
-  ```
-  **Note:** More samples are available [here](samples#samples)
 
+> [!NOTE]
+> * More samples are available [here](samples/README.md#samples)
+> * For `macOS` use `export DYLD_LIBRARY_PATH=$DYLD_LIBRARY_PATH:/opt/rocm/lib`
+
+#### Verify with mivisionx-test package
+
+Test package will install ctest module to test MIVisionX. Follow below steps to test packge install
+
+```shell
+mkdir mivisionx-test && cd mivisionx-test
+cmake /opt/rocm/share/mivisionx/test/
+ctest -VV
+```
 ### Windows
 
-* MIVisionX.sln builds the libraries & executables in the folder `MIVisionX/x64`
-* Use RunVX to test the build
+* `MIVisionX.sln` builds the libraries & executables in the folder `MIVisionX/x64`
+* Use `RunVX` to test the build
 
-  ```
-  ./runvx.exe PATH_TO/MIVisionX/samples/gdf/skintonedetect.gdf
+  ```shell
+  ./runvx.exe ADD_PATH_TO/MIVisionX/samples/gdf/skintonedetect.gdf
   ```
 
 ## Docker
 
-MIVisionX provides developers with docker images for **Ubuntu** `18.04` / `20.04` and **CentOS** `7` / `8`. Using docker images developers can quickly prototype and build applications without having to be locked into a single system setup or lose valuable time figuring out the dependencies of the underlying software.
+MIVisionX provides developers with docker images for Ubuntu `22.04`. Using docker images developers can quickly prototype and build applications without having to be locked into a single system setup or lose valuable time figuring out the dependencies of the underlying software.
 
-Docker files to build MIVisionX containers are [available](docker#mivisionx-docker)
+Docker files to build MIVisionX containers and suggested workflow are [available](docker/README.md#mivisionx-docker)
 
-### MIVisionX Docker
+### MIVisionX docker
+* [Ubuntu 22.04](https://cloud.docker.com/repository/docker/mivisionx/ubuntu-22.04)
 
-* [Ubuntu 18.04](https://hub.docker.com/r/mivisionx/ubuntu-18.04)
-* [Ubuntu 20.04](https://hub.docker.com/r/mivisionx/ubuntu-20.04)
-* [CentOS 7](https://hub.docker.com/r/mivisionx/centos-7)
-* [CentOS 8](https://hub.docker.com/r/mivisionx/centos-8)
+## Documentation
 
-### Docker Workflow Sample on Ubuntu `18.04` / `20.04`
-
-#### Prerequisites
-
-* Ubuntu `18.04` / `20.04`
-* [rocm supported hardware](https://rocm.github.io/hardware.html)
-
-#### Workflow
-
-* Step 1 - *Install rocm-dkms*
-
+Run the steps below to build documentation locally.
+* sphinx documentation
+```Bash
+cd docs
+pip3 install -r sphinx/requirements.txt
+python3 -m sphinx -T -E -b html -d _build/doctrees -D language=en . _build/html
 ```
-sudo apt update
-sudo apt dist-upgrade
-sudo apt install libnuma-dev
-sudo reboot
+* Doxygen 
+```Bash
+doxygen .Doxyfile
 ```
 
-```
-wget -qO - http://repo.radeon.com/rocm/apt/debian/rocm.gpg.key | sudo apt-key add -
-echo 'deb [arch=amd64] http://repo.radeon.com/rocm/apt/debian/ xenial main' | sudo tee /etc/apt/sources.list.d/rocm.list
-sudo apt update
-sudo apt install rocm-dkms
-sudo reboot
-```
+## Technical support
 
-* Step 2 - *Setup Docker*
+Please email `mivisionx.support@amd.com` for questions, and feedback on MIVisionX.
 
-```
-sudo apt-get install curl
-sudo curl -fsSL https://download.docker.com/linux/ubuntu/gpg | sudo apt-key add -
-sudo add-apt-repository "deb [arch=amd64] https://download.docker.com/linux/ubuntu $(lsb_release -cs) stable"
-sudo apt-get update
-apt-cache policy docker-ce
-sudo apt-get install -y docker-ce
-sudo systemctl status docker
-```
+Please submit your feature requests, and bug reports on the [GitHub issues](https://github.com/ROCm/MIVisionX/issues) page.
 
-* Step 3 - *Get Docker Image*
+## Release notes
 
-```
-sudo docker pull mivisionx/ubuntu-18.04
-```
+### Latest release version
 
-* Step 4 - *Run the docker image*
-
-```
-sudo docker run -it --device=/dev/kfd --device=/dev/dri --cap-add=SYS_RAWIO --device=/dev/mem --group-add video --network host mivisionx/ubuntu-18.04:latest
-```
-  **Note:**
-  * Map host directory on the docker image
-
-    + map the localhost directory to be accessed on the docker image.
-    + use `-v` option with docker run command: `-v {LOCAL_HOST_DIRECTORY_PATH}:{DOCKER_DIRECTORY_PATH}`
-    + usage:
-    ```
-    sudo docker run -it -v /home/:/root/hostDrive/ --device=/dev/kfd --device=/dev/dri --cap-add=SYS_RAWIO --device=/dev/mem --group-add video --network host mivisionx/ubuntu-18.04:latest
-    ```
-
-  * Display option with docker
-    + Using host display
-    ```
-    xhost +local:root
-    sudo docker run -it --device=/dev/kfd --device=/dev/dri --cap-add=SYS_RAWIO --device=/dev/mem --group-add video --network host --env DISPLAY=unix$DISPLAY --privileged --volume $XAUTH:/root/.Xauthority --volume /tmp/.X11-unix/:/tmp/.X11-unix mivisionx/ubuntu-18.04:latest
-    ```
-
-    + Test display with MIVisionX sample
-    ```
-    export PATH=$PATH:/opt/rocm/mivisionx/bin
-    export LD_LIBRARY_PATH=$LD_LIBRARY_PATH:/opt/rocm/mivisionx/lib
-    runvx /opt/rocm/mivisionx/samples/gdf/canny.gdf
-    ```
-
-## Technical Support
-
-Please email `mivisionx.support@amd.com` for questions, issues, and feedback on MIVisionX.
-
-Please submit your questions, feature requests, and bug reports on the
-[GitHub issues](https://github.com/GPUOpen-ProfessionalCompute-Libraries/MIVisionX/issues) page.
-
-## Release Notes
-
-### Latest Release
-
-[![GitHub tag (latest SemVer)](https://img.shields.io/github/v/tag/GPUOpen-ProfessionalCompute-Libraries/MIVisionX?style=for-the-badge)](https://github.com/GPUOpen-ProfessionalCompute-Libraries/MIVisionX/releases)
+[![GitHub tag (latest SemVer)](https://img.shields.io/github/v/tag/ROCm/MIVisionX?style=for-the-badge)](https://github.com/ROCm/MIVisionX/releases)
 
 ### Changelog
 
@@ -426,37 +360,19 @@ Review all notable [changes](CHANGELOG.md#changelog) with the latest release
 
 ### Tested configurations
 
-* Windows 10
+* Windows `10` / `11`
 * Linux distribution
-  + Ubuntu - `18.04` / `20.04`
-  + CentOS - `7` / `8`
-  + SLES - `15-SP2`
-* ROCm: rocm-dev - `4.5.2.40502-164`
-* rocm-cmake - [rocm-4.2.0](https://github.com/RadeonOpenCompute/rocm-cmake/releases/tag/rocm-4.2.0)
-* MIOpenGEMM - [1.1.5](https://github.com/ROCmSoftwarePlatform/MIOpenGEMM/releases/tag/1.1.5)
-* MIOpen - [2.14.0](https://github.com/ROCmSoftwarePlatform/MIOpen/releases/tag/2.14.0)
-* Protobuf - [V3.12.0](https://github.com/protocolbuffers/protobuf/releases/tag/v3.12.0)
-* OpenCV - [4.5.5](https://github.com/opencv/opencv/releases/tag/4.5.5)
-* RPP - [0.92](https://github.com/GPUOpen-ProfessionalCompute-Libraries/rpp/releases/tag/0.92)
-* FFMPEG - [n4.0.4](https://github.com/FFmpeg/FFmpeg/releases/tag/n4.0.4)
+  + Ubuntu - `22.04` / `24.04`
+  + RHEL - `8` / `9`
+  + SLES - `15 SP7`
+* ROCm: `7.0.0`
+* RPP - `2.0.0`
+* miopen-hip - `3.4.0`
+* migraphx - `2.13.0`
+* OpenCV - `4.5.4`/`4.6`
+* FFMPEG - `4.4.2`
 * Dependencies for all the above packages
-* MIVisionX Setup Script - `V2.0.0`
+* MIVisionX Setup Script - `V4.0.0`
 
 ### Known issues
-
-* Package install requires **OpenCV** `V-3+` to execute `AMD OpenCV extensions`
-
-## MIVisionX Dependency Map
-
-**Docker Image:** `sudo docker build -f docker/ubuntu20/{DOCKER_LEVEL_FILE_NAME}.dockerfile -t {mivisionx-level-NUMBER} .`
-
-- ![#c5f015](https://via.placeholder.com/15/c5f015/000000?text=+) `new component added to the level`
-- ![#1589F0](https://via.placeholder.com/15/1589F0/000000?text=+) `existing component from the previous level`
-
-| Build Level | MIVisionX Dependencies                             | Modules                                                                   | Libraries and Executables                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     | Docker Tag                                                                                                                                                                                                     |
-| ----------- | -------------------------------------------------- | ------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `Level_1`   | cmake <br> gcc <br> g++                            | amd_openvx  <br> utilities                                                | ![#c5f015](https://via.placeholder.com/15/c5f015/000000?text=+) `libopenvx.so` - OpenVX&trade; Lib - CPU <br> ![#c5f015](https://via.placeholder.com/15/c5f015/000000?text=+) `libvxu.so` - OpenVX&trade; immediate node Lib - CPU <br> ![#c5f015](https://via.placeholder.com/15/c5f015/000000?text=+) `runvx` - OpenVX&trade; Graph Executor - CPU with Display OFF                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         | [![Docker Image Version (tag latest semver)](https://img.shields.io/docker/v/kiritigowda/ubuntu-18.04/mivisionx-level-1?style=flat-square)](https://hub.docker.com/repository/docker/kiritigowda/ubuntu-18.04) |
-| `Level_2`   | ROCm OpenCL <br> +Level 1                          | amd_openvx <br> amd_openvx_extensions <br> utilities                      | ![#c5f015](https://via.placeholder.com/15/c5f015/000000?text=+) `libopenvx.so`  - OpenVX&trade; Lib - CPU/GPU <br> ![#c5f015](https://via.placeholder.com/15/c5f015/000000?text=+) `libvxu.so` - OpenVX&trade; immediate node Lib - CPU/GPU <br> ![#c5f015](https://via.placeholder.com/15/c5f015/000000?text=+) `libvx_loomsl.so` - Loom 360 Stitch Lib <br> ![#c5f015](https://via.placeholder.com/15/c5f015/000000?text=+) `loom_shell` - 360 Stitch App <br> ![#c5f015](https://via.placeholder.com/15/c5f015/000000?text=+) `runcl` - OpenCL&trade; program debug App <br> ![#c5f015](https://via.placeholder.com/15/c5f015/000000?text=+) `runvx` - OpenVX&trade; Graph Executor - Display OFF                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          | [![Docker Image Version (tag latest semver)](https://img.shields.io/docker/v/kiritigowda/ubuntu-18.04/mivisionx-level-2?style=flat-square)](https://hub.docker.com/repository/docker/kiritigowda/ubuntu-18.04) |
-| `Level_3`   | OpenCV <br> FFMPEG <br> +Level 2                   | amd_openvx <br> amd_openvx_extensions <br> utilities                      | ![#1589F0](https://via.placeholder.com/15/1589F0/000000?text=+) `libopenvx.so`  - OpenVX&trade; Lib <br> ![#1589F0](https://via.placeholder.com/15/1589F0/000000?text=+) `libvxu.so` - OpenVX&trade; immediate node Lib <br> ![#1589F0](https://via.placeholder.com/15/1589F0/000000?text=+) `libvx_loomsl.so` - Loom 360 Stitch Lib <br> ![#1589F0](https://via.placeholder.com/15/1589F0/000000?text=+) `loom_shell` - 360 Stitch App <br> ![#1589F0](https://via.placeholder.com/15/1589F0/000000?text=+) `runcl` - OpenCL&trade; program debug App <br> ![#c5f015](https://via.placeholder.com/15/c5f015/000000?text=+) `libvx_amd_media.so` - OpenVX&trade; Media Extension <br> ![#c5f015](https://via.placeholder.com/15/c5f015/000000?text=+) `libvx_opencv.so` - OpenVX&trade; OpenCV InterOp Extension <br> ![#c5f015](https://via.placeholder.com/15/c5f015/000000?text=+) `mv_compile` - Neural Net Model Compile <br> ![#c5f015](https://via.placeholder.com/15/c5f015/000000?text=+) `runvx` - OpenVX&trade; Graph Executor - Display ON                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        | [![Docker Image Version (tag latest semver)](https://img.shields.io/docker/v/kiritigowda/ubuntu-18.04/mivisionx-level-3?style=flat-square)](https://hub.docker.com/repository/docker/kiritigowda/ubuntu-18.04) |
-| `Level_4`   | MIOpenGEMM <br> MIOpen <br> ProtoBuf <br> +Level 3 | amd_openvx <br>  amd_openvx_extensions <br> apps <br> utilities           | ![#1589F0](https://via.placeholder.com/15/1589F0/000000?text=+) `libopenvx.so`  - OpenVX&trade; Lib <br> ![#1589F0](https://via.placeholder.com/15/1589F0/000000?text=+) `libvxu.so` - OpenVX&trade; immediate node Lib <br> ![#1589F0](https://via.placeholder.com/15/1589F0/000000?text=+) `libvx_loomsl.so` - Loom 360 Stitch Lib <br> ![#1589F0](https://via.placeholder.com/15/1589F0/000000?text=+) `loom_shell` - 360 Stitch App <br> ![#1589F0](https://via.placeholder.com/15/1589F0/000000?text=+) `libvx_amd_media.so` - OpenVX&trade; Media Extension <br> ![#1589F0](https://via.placeholder.com/15/1589F0/000000?text=+) `libvx_opencv.so` - OpenVX&trade; OpenCV InterOp Extension <br> ![#1589F0](https://via.placeholder.com/15/1589F0/000000?text=+) `mv_compile` - Neural Net Model Compile <br> ![#1589F0](https://via.placeholder.com/15/1589F0/000000?text=+) `runcl` - OpenCL&trade; program debug App <br> ![#1589F0](https://via.placeholder.com/15/1589F0/000000?text=+) `runvx` - OpenVX&trade; Graph Executor - Display ON <br> ![#c5f015](https://via.placeholder.com/15/c5f015/000000?text=+) `libvx_nn.so` - OpenVX&trade; Neural Net Extension <br> ![#c5f015](https://via.placeholder.com/15/c5f015/000000?text=+) `inference_server_app` - Cloud Inference App                                                                                                                                                                                                                                                                                                                                              | [![Docker Image Version (tag latest semver)](https://img.shields.io/docker/v/kiritigowda/ubuntu-18.04/mivisionx-level-4?style=flat-square)](https://hub.docker.com/repository/docker/kiritigowda/ubuntu-18.04) |
-| `Level_5`   | AMD_RPP <br> rocAL deps <br> +Level 4              | amd_openvx <br> amd_openvx_extensions <br> apps <br> rocAL <br> utilities | ![#1589F0](https://via.placeholder.com/15/1589F0/000000?text=+) `libopenvx.so`  - OpenVX&trade; Lib <br> ![#1589F0](https://via.placeholder.com/15/1589F0/000000?text=+) `libvxu.so` - OpenVX&trade; immediate node Lib <br> ![#1589F0](https://via.placeholder.com/15/1589F0/000000?text=+) `libvx_loomsl.so` - Loom 360 Stitch Lib <br> ![#1589F0](https://via.placeholder.com/15/1589F0/000000?text=+) `loom_shell` - 360 Stitch App <br> ![#1589F0](https://via.placeholder.com/15/1589F0/000000?text=+) `libvx_amd_media.so` - OpenVX&trade; Media Extension <br> ![#1589F0](https://via.placeholder.com/15/1589F0/000000?text=+) `libvx_opencv.so` - OpenVX&trade; OpenCV InterOp Extension <br> ![#1589F0](https://via.placeholder.com/15/1589F0/000000?text=+) `mv_compile` - Neural Net Model Compile <br> ![#1589F0](https://via.placeholder.com/15/1589F0/000000?text=+) `runcl` - OpenCL&trade; program debug App <br> ![#1589F0](https://via.placeholder.com/15/1589F0/000000?text=+) `runvx` - OpenVX&trade; Graph Executor - Display ON <br>  ![#1589F0](https://via.placeholder.com/15/1589F0/000000?text=+) `libvx_nn.so` - OpenVX&trade; Neural Net Extension <br>  ![#1589F0](https://via.placeholder.com/15/1589F0/000000?text=+) `inference_server_app` - Cloud Inference App <br> ![#c5f015](https://via.placeholder.com/15/c5f015/000000?text=+) `libvx_rpp.so` - OpenVX&trade; RPP Extension <br> ![#c5f015](https://via.placeholder.com/15/c5f015/000000?text=+) `librali.so` - Radeon Augmentation Library <br> ![#c5f015](https://via.placeholder.com/15/c5f015/000000?text=+) `rali_pybind.so` - rocAL Pybind Lib | [![Docker Image Version (tag latest semver)](https://img.shields.io/docker/v/kiritigowda/ubuntu-18.04/mivisionx-level-5?style=flat-square)](https://hub.docker.com/repository/docker/kiritigowda/ubuntu-18.04) |
+* MIVisionX Package install in `RHEL`/`SLES` requires manual `OpenCV` and `FFMPEG` development packages installed

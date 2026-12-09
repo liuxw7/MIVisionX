@@ -1,7 +1,7 @@
 /*
 MIT License
 
-Copyright (c) 2018 - 2022 Advanced Micro Devices, Inc. All rights reserved.
+Copyright (c) 2018 - 2024 Advanced Micro Devices, Inc. All rights reserved.
 
 Permission is hereby granted, free of charge, to any person obtaining a copy
 of this software and associated documentation files (the "Software"), to deal
@@ -38,16 +38,21 @@ THE SOFTWARE.
 #include <unistd.h>
 #include <math.h>
 #include <immintrin.h>
-#include<fstream>
+#include <fstream>
 
-#if ENABLE_OPENCV
 #include <opencv2/opencv.hpp>
-#include <opencv/cv.h>
-#include <opencv/highgui.h>
+using namespace cv;
+
 #define CVUI_IMPLEMENTATION
 #include "cvui.h"
-using namespace cv;
+
+#if USE_OPENCV_4
+#define CV_LOAD_IMAGE_COLOR IMREAD_COLOR
+#define CV_FONT_HERSHEY_SIMPLEX FONT_HERSHEY_SIMPLEX
+#define CV_FONT_HERSHEY_DUPLEX FONT_HERSHEY_DUPLEX
+#define cvWaitKey waitKey
 #endif
+
 
 #define MIVisionX_LEGEND "MIVisionX Image Classification"
 

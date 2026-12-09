@@ -1,5 +1,5 @@
 /*
-Copyright (c) 2015 - 2022 Advanced Micro Devices, Inc. All rights reserved.
+Copyright (c) 2015 - 2024 Advanced Micro Devices, Inc. All rights reserved.
 
 Permission is hereby granted, free of charge, to any person obtaining a copy
 of this software and associated documentation files (the "Software"), to deal
@@ -250,7 +250,7 @@ vx_status CLoomIoMediaDecoder::Initialize()
     else {
         // generate media filenames
         for (int mediaIndex = 0; mediaIndex < mediaCount; mediaIndex++) {
-            char line[4096]; sprintf(line, inputMediaFiles.c_str(), mediaIndex);
+            char line[4096]; snprintf(line, sizeof(line), inputMediaFiles.c_str(), mediaIndex);
             inputMediaFileName[mediaIndex] = line;
         }
     }

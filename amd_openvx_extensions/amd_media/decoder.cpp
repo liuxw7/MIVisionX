@@ -1,5 +1,5 @@
 /*
-Copyright (c) 2015 - 2022 Advanced Micro Devices, Inc. All rights reserved.
+Copyright (c) 2015 - 2024 Advanced Micro Devices, Inc. All rights reserved.
 
 Permission is hereby granted, free of charge, to any person obtaining a copy
 of this software and associated documentation files (the "Software"), to deal
@@ -33,6 +33,9 @@ THE SOFTWARE.
 #include <fstream>
 #include <sstream>
 #include <stdlib.h>
+
+// Performance measurement option
+#define ENABLE_PERF_MEASURE        1
 
 // OpenCL configuration
 #define DUMP_DECODED_FRAME         0
@@ -75,6 +78,7 @@ public:
     vx_status ProcessFrame(vx_image output, vx_array aux_data);
     vx_status SetRepeatMode(vx_int32 bRepeat);
     vx_status SetEnableUserBufferGPUMode(vx_bool bEnable);
+    vx_status SetDeviceId(vx_int32 device_id);
 
 protected:
     typedef enum { cmd_abort, cmd_decode } command;
@@ -115,7 +119,6 @@ private:
     std::vector<AVCodecContext *> videoCodecContext;
     std::vector<SwsContext *> conversionContext;
     std::vector<std::deque<AVFrame *>> queueFrames;
-    //std::vector<AVFrame *> swVideoFrame;
     std::vector<int> videoStreamIndex;
     std::vector<std::mutex> mutexCmd, mutexAck, mutexFrame;
     std::vector<std::condition_variable> cvCmd, cvAck, cvFrame;
@@ -126,9 +129,16 @@ private:
     std::vector<int> decodeFrameCount;
     int outputFrameCount;
     std::vector<int> LoopDec;
+    std::vector<int> hwDeviceID;
+#if ENABLE_PERF_MEASURE
+    std::chrono::duration<double> totalDecodeTime = {};
+    std::chrono::duration<double> totalTransferTime = {};
+    std::chrono::high_resolution_clock::time_point startTime;
+    std::chrono::high_resolution_clock::time_point endTime;
+    int frameno = 0;
+#endif
 };
 
-static enum AVPixelFormat hwPixelFormat;
 
 static inline bool exists (const char *name) {
     if (FILE *file = fopen(name, "r")) {
@@ -183,8 +193,8 @@ static enum AVPixelFormat get_hw_format(AVCodecContext *ctx, const enum AVPixelF
 {
     const enum AVPixelFormat *p;
 
-    for (p = pix_fmts; *p != -1; p++) {
-        if (*p == hwPixelFormat)
+    for (p = pix_fmts; *p != AV_PIX_FMT_NONE; p++) {
+        if (*p == AV_PIX_FMT_VAAPI)
             return *p;
     }
     //vxAddLogEntry((vx_reference)node, VX_ERROR_NOT_SUPPORTED, "ERROR: Failed to create specified HW device.\n");
@@ -262,14 +272,16 @@ CLoomIoMediaDecoder::CLoomIoMediaDecoder(vx_node node_, vx_uint32 mediaCount_, c
       inputMediaFileName(mediaCount_), inputMediaFormatContext(mediaCount_), inputMediaFormat(mediaCount_),
       videoCodecContext(mediaCount_), conversionContext(mediaCount_), videoStreamIndex(mediaCount_),
       mutexCmd(mediaCount_), cvCmd(mediaCount_), queueCmd(mediaCount_), mutexAck(mediaCount_), cvAck(mediaCount_), queueAck(mediaCount_),
-      thread(mediaCount_), eof(mediaCount_), decodeFrameCount(mediaCount_), useVaapi(mediaCount_), mutexFrame(mediaCount_), cvFrame(mediaCount_), queueFrames(mediaCount_), LoopDec(mediaCount_)
-{
+      thread(mediaCount_), eof(mediaCount_), decodeFrameCount(mediaCount_), useVaapi(mediaCount_), mutexFrame(mediaCount_), cvFrame(mediaCount_), queueFrames(mediaCount_), 
+      LoopDec(mediaCount_), hwDeviceID(mediaCount_) {
+
     memset(decodeBuffer, 0, sizeof(decodeBuffer));
     for (int mediaIndex = 0; mediaIndex < mediaCount; mediaIndex++) {
         inputMediaFormat[mediaIndex] = NULL;
         videoCodecContext[mediaIndex] = NULL;
         inputMediaFormatContext[mediaIndex] = NULL;
         LoopDec[mediaIndex] = 0;
+        hwDeviceID[mediaIndex] = -1;    //use default device ID
     }
     m_enableUserBufferGPU = false;   // use host buffers by default
     memset(mem, 0, sizeof(mem));
@@ -287,6 +299,10 @@ CLoomIoMediaDecoder::CLoomIoMediaDecoder(vx_node node_, vx_uint32 mediaCount_, c
 
 CLoomIoMediaDecoder::~CLoomIoMediaDecoder()
 {
+#if ENABLE_PERF_MEASURE
+    std::cout << "Average Decode Time per frame (ms): " << totalDecodeTime.count() * 1000 / frameno << std::endl;
+    std::cout << "Average Transfer Time per frame (ms): " << totalTransferTime.count() * 1000 / frameno << std::endl;
+#endif
     // terminate the thread
     for (int mediaIndex = 0; mediaIndex < mediaCount; mediaIndex++) {
         if (thread[mediaIndex]) {
@@ -335,7 +351,6 @@ CLoomIoMediaDecoder::~CLoomIoMediaDecoder()
 
     // release media resources
     for (int mediaIndex = 0; mediaIndex < mediaCount; mediaIndex++) {
-        //if (swVideoFrame[mediaIndex]) av_frame_free(&videoFrame[mediaIndex]);
         if (conversionContext[mediaIndex]) av_free(conversionContext[mediaIndex]);
         if (inputMediaFormat[mediaIndex]) av_free(inputMediaFormat[mediaIndex]);
         if (videoCodecContext[mediaIndex]->hw_device_ctx) av_buffer_unref(&videoCodecContext[mediaIndex]->hw_device_ctx);
@@ -347,17 +362,26 @@ CLoomIoMediaDecoder::~CLoomIoMediaDecoder()
 #endif
 }
 
-vx_status CLoomIoMediaDecoder::SetRepeatMode(vx_int32 bRepeat)
-{
+vx_status CLoomIoMediaDecoder::SetRepeatMode(vx_int32 bRepeat) {
     for (int mediaIndex = 0; mediaIndex < mediaCount; mediaIndex++) {
         LoopDec[mediaIndex] = bRepeat;
     }
     return VX_SUCCESS;
 }
 
-vx_status CLoomIoMediaDecoder::SetEnableUserBufferGPUMode(vx_bool bEnable)
-{
+vx_status CLoomIoMediaDecoder::SetEnableUserBufferGPUMode(vx_bool bEnable) {
     m_enableUserBufferGPU = bEnable;
+    return VX_SUCCESS;
+}
+
+vx_status CLoomIoMediaDecoder::SetDeviceId(vx_int32 device_id_mask) {
+    // use default of device_id_mask is -1
+    bool use_default = (device_id_mask == -1);
+    for (int mediaIndex = 0; mediaIndex < mediaCount; mediaIndex++) {
+        hwDeviceID[mediaIndex] = use_default ? -1 : (device_id_mask & 0xF);
+        device_id_mask >>= 4;
+    }
+    
     return VX_SUCCESS;
 }
 
@@ -435,10 +459,14 @@ vx_status CLoomIoMediaDecoder::Initialize()
         const char * mediaFileName = inputMediaFileName[mediaIndex].c_str();
         AVFormatContext * formatContext = nullptr;
         AVInputFormat * inputFormat = nullptr;
-        AVCodec *decoder = NULL;
-        AVStream *video = NULL;
+#if WITH_FFMPEG_VERSION_4
+        AVCodec *decoder = nullptr;
+#else
+        const AVCodec *decoder = nullptr;
+#endif
+        AVStream *video = nullptr;
         AVCodecContext * codecContext = nullptr;
-        AVBufferRef *hw_device_ctx = NULL;
+        AVBufferRef *hw_device_ctx = nullptr;
         int videostream;
 
         // find if hardware decode is available
@@ -450,7 +478,6 @@ vx_status CLoomIoMediaDecoder::Initialize()
                 vxAddLogEntry((vx_reference)node, status, "ERROR: vaapi is not supported for this device\n");
                 return status;
             }
-            //printf("Found vaapi device for %d\n", mediaIndex);
         }
         int err = avformat_open_input(&formatContext, mediaFileName, inputFormat, nullptr);
         if (err) {
@@ -474,61 +501,34 @@ vx_status CLoomIoMediaDecoder::Initialize()
         }
         videostream = err;
 
-        if (!useVaapi[mediaIndex]) {
-            unsigned int streamIndex = -1;
-            for (unsigned int si = 0; si < formatContext->nb_streams; si++) {
-                AVCodecContext * vcc = formatContext->streams[si]->codec;
-                if (vcc->codec_type == AVMEDIA_TYPE_VIDEO) {
-                    // pick video stream index with larger dimensions
-                    if (!codecContext) {
-                        codecContext = vcc;
-                        streamIndex = si;
-                    }
-                    else if ((vcc->width > codecContext->width) && (vcc->height > codecContext->height)) {
-                        codecContext = vcc;
-                        streamIndex = si;
-                    }
-                }
-            }
-            if (!codecContext) {
-                vxAddLogEntry((vx_reference)node, VX_ERROR_INVALID_VALUE, "ERROR: no video found in %s", mediaFileName);
-                return VX_ERROR_INVALID_VALUE;
-            }
-        } else
-        {
-            // for hardware accelerated decoding, find config
-            for (int i = 0; ; i++) {
-                const AVCodecHWConfig *config = avcodec_get_hw_config(decoder, i);
-                if (!config) {
-                    vx_status status = VX_FAILURE;
-                    vxAddLogEntry((vx_reference)node, status, "ERROR: decoder %s doesn't support device_type %s\n", decoder->name, av_hwdevice_get_type_name(hw_type) );
-                    return status;
-                }
-                if (config->methods & AV_CODEC_HW_CONFIG_METHOD_HW_DEVICE_CTX &&
-                    config->device_type == hw_type) {
-                    hwPixelFormat = config->pix_fmt;
-                    break;
-                }
-            }
-            if (!(codecContext = avcodec_alloc_context3(decoder))){
-                vxAddLogEntry((vx_reference)node, VX_ERROR_NO_MEMORY, "ERROR: can't alloc codec context\n");
-                return VX_ERROR_NO_MEMORY;
-            }
+        if (!(codecContext = avcodec_alloc_context3(decoder))){
+            vxAddLogEntry((vx_reference)node, VX_ERROR_NO_MEMORY, "ERROR: can't alloc codec context\n");
+            return VX_ERROR_NO_MEMORY;
         }
         videoCodecContext[mediaIndex] = codecContext;
         videoStreamIndex[mediaIndex] = videostream;
         video = formatContext->streams[videostream];
-        decoderFormat = codecContext->pix_fmt;
         if (avcodec_parameters_to_context(codecContext, video->codecpar) < 0)
             return -1;
         if (useVaapi[mediaIndex]) {
             codecContext->get_format  = get_hw_format;
-            if (hw_decoder_init(codecContext, hw_type, hw_device_ctx, mediaIndex) < 0) {
+            int dev_id = (hwDeviceID[mediaIndex] < 0) ? mediaIndex : hwDeviceID[mediaIndex]; 
+            if (hw_decoder_init(codecContext, hw_type, hw_device_ctx, dev_id) < 0) {
                 vxAddLogEntry((vx_reference)node, VX_FAILURE, "ERROR: Failed to create specified HW device.\n");
                 return VX_FAILURE;
             }
-            decoderFormat = AV_PIX_FMT_NV12; // nv12 for vaapi
-        }
+            decoderFormat = codecContext->pix_fmt;
+            if (decoderFormat == AV_PIX_FMT_YUVJ420P)
+                decoderFormat = AV_PIX_FMT_YUV420P;    // set non-depracated format, vaapi uses NV12 for YUVJ420P
+            else if (decoderFormat == AV_PIX_FMT_YUVJ422P)
+                decoderFormat = AV_PIX_FMT_YUV422P;    // set non-depracated format
+            else if (decoderFormat == AV_PIX_FMT_YUVJ444P)
+                decoderFormat = AV_PIX_FMT_YUV444P;    // set non-depracated format
+            // vaapi uses NV12 for AV_PIX_FMT_YUV420P: looks like FFMpeg is returning the wrong format which can cause swscale to fail
+            if (decoderFormat == AV_PIX_FMT_YUV420P)
+                decoderFormat = AV_PIX_FMT_NV12;
+        } else
+            decoderFormat = codecContext->pix_fmt;    // correct format will be set after
 
         ERROR_CHECK_STATUS(avcodec_open2(codecContext, decoder, nullptr));
         SwsContext * swsContext = NULL;
@@ -538,16 +538,6 @@ vx_status CLoomIoMediaDecoder::Initialize()
             printf("OK created sws context src: <%d %d %d> dst: <%d %d %d>\n", codecContext->width, codecContext->height, decoderFormat, width, decoderImageHeight, outputFormat);
         }
         conversionContext[mediaIndex] = swsContext;
-#if 0
-        AVFrame * frame = NULL, *sw_frame = NULL;
-        if (!(frame = av_frame_alloc()) || !(sw_frame = av_frame_alloc())) {
-            err = AVERROR(ENOMEM);
-            vxAddLogEntry((vx_reference)node, VX_ERROR_NO_MEMORY, "ERROR: Can not alloc frame(%d)", err);
-            return VX_ERROR_NO_MEMORY;
-        }
-        videoFrame[mediaIndex] = frame;
-        swVideoFrame[mediaIndex] = sw_frame;
-#endif
         // debug log
         vxAddLogEntry((vx_reference)node, VX_SUCCESS, "INFO: reading %dx%d into slice#%d from %s", width, decoderImageHeight, mediaIndex, mediaFileName);
     }
@@ -621,10 +611,6 @@ vx_status CLoomIoMediaDecoder::Initialize()
         for (int i = 1; i < DECODE_BUFFER_POOL_SIZE; i++)
             PushCommand(mediaIndex, cmd_decode);
     }
-    // do we need to do this here??
-//	for (int mediaIndex = 0; mediaIndex < mediaCount; mediaIndex++) {
-//		PopAck(mediaIndex);
-//	}
 
     return VX_SUCCESS;
 }
@@ -633,10 +619,6 @@ static int frame_num = 0;
 
 vx_status CLoomIoMediaDecoder::ProcessFrame(vx_image output, vx_array aux_data)
 {
-    // continue decoding another frame
-    for (int mediaIndex = 0; mediaIndex < mediaCount; mediaIndex++) {
-        PushCommand(mediaIndex, cmd_decode);
-    }
     // wait until next frame is available
     for (int mediaIndex = 0; mediaIndex < mediaCount; mediaIndex++) {
         int ack = PopAck(mediaIndex);
@@ -644,6 +626,10 @@ vx_status CLoomIoMediaDecoder::ProcessFrame(vx_image output, vx_array aux_data)
             // nothing to process, so abandon the graph execution
             return VX_ERROR_GRAPH_ABANDONED;
         }
+    }
+    // issue command to decode next frame
+    for (int mediaIndex = 0; mediaIndex < mediaCount; mediaIndex++) {
+        PushCommand(mediaIndex, cmd_decode);
     }
     // set aux data
     if (aux_data) {
@@ -690,7 +676,7 @@ vx_status CLoomIoMediaDecoder::ProcessFrame(vx_image output, vx_array aux_data)
                 // do sws_scale
                 int ret = sws_scale(conversionContext[mediaIndex], frame->data, frame->linesize, 0, frame->height, dst_data, dst_linesize);
                 if (ret < decoderImageHeight) {
-                    fprintf(stderr, "Error in output image scaling using sws_scale\n");
+                    fprintf(stderr, "Error in output image scaling using sws_scale <%d>\n", ret);
                     return VX_FAILURE;
                 }
                 #if DUMP_DECODED_FRAME
@@ -750,10 +736,14 @@ void CLoomIoMediaDecoder::DecodeLoop(int mediaIndex)
                     eof[mediaIndex] = true;
                     PushAck(mediaIndex, -1);
                     av_packet_unref(&avpkt);
+
                     return;
                 }
                 else if (avpkt.stream_index == videoStreamIndex[mediaIndex]) {
                     // send packet to decoder
+#if ENABLE_PERF_MEASURE
+                    startTime = std::chrono::high_resolution_clock::now();
+#endif
                     status = avcodec_send_packet(videoCodecContext[mediaIndex], &avpkt);
                     if (status < 0) {
                         vxAddLogEntry((vx_reference)node, VX_FAILURE, "ERROR: Sending packet to video decoder status:%x", AVERROR(status));
@@ -768,6 +758,7 @@ void CLoomIoMediaDecoder::DecodeLoop(int mediaIndex)
                 return;
             }
             int status = avcodec_receive_frame(videoCodecContext[mediaIndex], frame);
+
             if (status == AVERROR(EAGAIN)) {
                 // output not available at this time: continue to send the next frame.
                 av_frame_free(&frame);
@@ -782,8 +773,16 @@ void CLoomIoMediaDecoder::DecodeLoop(int mediaIndex)
                 return;
             }
             gotPicture = true;
+#if ENABLE_PERF_MEASURE           
+            endTime = std::chrono::high_resolution_clock::now();
+            totalDecodeTime += endTime - startTime;
+            frameno++;
+#endif
             if (useVaapi[mediaIndex]) {
                 /* retrieve data from GPU to CPU */
+#if ENABLE_PERF_MEASURE
+                    startTime = std::chrono::high_resolution_clock::now();
+#endif
                 if ((status = av_hwframe_transfer_data(sw_frame, frame, 0)) < 0) {
                     vxAddLogEntry((vx_reference)node, VX_FAILURE, "ERROR: avcodec_receive_frame() failed (%x)\n", AVERROR(status));
                     eof[mediaIndex] = true;
@@ -792,6 +791,11 @@ void CLoomIoMediaDecoder::DecodeLoop(int mediaIndex)
                     av_frame_free(&sw_frame);
                     return;
                 }
+#if ENABLE_PERF_MEASURE           
+                endTime = std::chrono::high_resolution_clock::now();
+                totalTransferTime += endTime - startTime;
+#endif
+
                 tmp_frame = sw_frame;
                 av_frame_free(&frame);
             } else {
@@ -900,6 +904,7 @@ void CLoomIoMediaDecoder::DecodeLoop(int mediaIndex)
             decodeFrameCount[mediaIndex]++;
             PushAck(mediaIndex, 0);
         }
+
     }
 end:
     // mark eof and send ACK
@@ -938,6 +943,10 @@ static vx_status VX_CALLBACK amd_media_decode_initialize(vx_node node, const vx_
         ERROR_CHECK_STATUS(vxQueryImage((vx_image)parameters[1], VX_IMAGE_ATTRIBUTE_AMD_GPU_BUFFER_OFFSET, &offset, sizeof(offset)));
         if (stride == 0) stride = width; // in case stride is not set for the buffer
     }
+    int device_id = -1;
+    if (parameters[5]) {
+        ERROR_CHECK_STATUS(vxCopyScalar((vx_scalar)parameters[5], &device_id, VX_READ_ONLY, VX_MEMORY_TYPE_HOST));
+    }
 
     // create and initialize decoder
     const char * s = inputMediaConfig;
@@ -945,7 +954,7 @@ static vx_status VX_CALLBACK amd_media_decode_initialize(vx_node node, const vx_
     while (*s && *s != ',') s++;
     if (mediaCount < 1 || *s != ',') {
         printf("Got Mediacount %d next char %c\n", mediaCount, *s);
-        vxAddLogEntry((vx_reference)node, VX_ERROR_INVALID_VALUE, "ERROR: invalid ioConfig: %s\nERROR: invalid ioConfig: valid syntax: <mediaCount>,(mediaList.txt|media%%d.mp4)|{file1.mp4,file2.mp4,...}\n", inputMediaConfig);
+        vxAddLogEntry((vx_reference)node, VX_ERROR_INVALID_VALUE, "ERROR: invalid ioConfig: %s: valid syntax: <mediaCount>,(mediaList.txt|media%%d.mp4)|{file1.mp4,file2.mp4,...}\n", inputMediaConfig);
         return VX_ERROR_INVALID_VALUE;
     }
     if (*s == ',') s++;
@@ -959,6 +968,9 @@ static vx_status VX_CALLBACK amd_media_decode_initialize(vx_node node, const vx_
     }
     if (parameters[4]) {
         ERROR_CHECK_STATUS(decoder->SetEnableUserBufferGPUMode(enableUserBufferGPU));
+    }
+    if (parameters[5]) {
+        ERROR_CHECK_STATUS(decoder->SetDeviceId(device_id));
     }
     ERROR_CHECK_STATUS(decoder->Initialize());
 
@@ -1038,6 +1050,7 @@ vx_status amd_media_decode_publish(vx_context context)
     ERROR_CHECK_STATUS(vxAddParameterToKernel(kernel, 2, VX_OUTPUT, VX_TYPE_ARRAY, VX_PARAMETER_STATE_OPTIONAL)); // output auxiliary data (optional)
     ERROR_CHECK_STATUS(vxAddParameterToKernel(kernel, 3, VX_INPUT, VX_TYPE_SCALAR, VX_PARAMETER_STATE_OPTIONAL)); // input repeat decoding at eof (optional)
     ERROR_CHECK_STATUS(vxAddParameterToKernel(kernel, 4, VX_INPUT, VX_TYPE_SCALAR, VX_PARAMETER_STATE_OPTIONAL)); // input: to set enableUserBufferGPU flag
+    ERROR_CHECK_STATUS(vxAddParameterToKernel(kernel, 5, VX_INPUT, VX_TYPE_SCALAR, VX_PARAMETER_STATE_OPTIONAL)); // input: to set device_id
 
     // finalize and release kernel object
     ERROR_CHECK_STATUS(vxFinalizeKernel(kernel));
@@ -1046,27 +1059,31 @@ vx_status amd_media_decode_publish(vx_context context)
     return VX_SUCCESS;
 }
 
-VX_API_ENTRY vx_node VX_API_CALL amdMediaDecoderNode(vx_graph graph, const char *input_str, vx_image output, vx_array aux_data, vx_int32 loop_decode, vx_bool enable_gpu_output)
-{
+VX_API_ENTRY vx_node VX_API_CALL amdMediaDecoderNode(vx_graph graph, const char *input_str, vx_image output, vx_array aux_data, vx_int32 loop_decode, vx_bool enable_gpu_output, vx_int32 device_id_mask) {
+
     vx_node node = NULL;
     vx_context context = vxGetContext((vx_reference)graph);
     if (vxGetStatus((vx_reference)context) == VX_SUCCESS) {
         vx_scalar s_input = vxCreateScalar(context, VX_TYPE_STRING_AMD, input_str);
         vx_scalar s_loop = vxCreateScalar(context, VX_TYPE_INT32, &loop_decode);
         vx_scalar s_enable_gpu_out = vxCreateScalar(context, VX_TYPE_BOOL, &enable_gpu_output);
+        vx_scalar s_device_id_mask = vxCreateScalar(context, VX_TYPE_INT32, &device_id_mask);
         vx_reference params[] = {
             (vx_reference)s_input,
             (vx_reference)output,
             (vx_reference)aux_data,
             (vx_reference)s_loop,
             (vx_reference)s_enable_gpu_out,
+            (vx_reference)s_device_id_mask,
         };
         if (vxGetStatus((vx_reference)s_input) == VX_SUCCESS) {
             node = createMediaNode(graph, "com.amd.amd_media.decode", params, sizeof(params) / sizeof(params[0])); // added node to graph
             vxReleaseScalar(&s_input);
             vxReleaseScalar(&s_loop);
             vxReleaseScalar(&s_enable_gpu_out);
+            vxReleaseScalar(&s_device_id_mask);
         }
     }
+
     return node;
 }

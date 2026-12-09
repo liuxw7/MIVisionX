@@ -34,11 +34,13 @@ The following is a list of RPP functions that have been included in the vx_rpp m
 
 ### Pre-requisites
 
-* AMD OpenVX library
-* [AMD RPP library](https://github.com/GPUOpen-ProfessionalCompute-Libraries/rpp)
-* CMake 3.0 or later
+* AMD OpenVX&trade; library
+* [AMD RPP library](https://github.com/ROCm/rpp)
+* CMake 3.10 or later
 * OpenCL (optional)
 
 ### Build using CMake on Linux
 
 * Use CMake to configure and generate Makefile
+
+**NOTE:** OpenVX and the OpenVX logo are trademarks of the Khronos Group Inc.

@@ -1,3 +1,25 @@
+/*
+Copyright (c) 2017 - 2024 Advanced Micro Devices, Inc. All rights reserved.
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in
+all copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT.  IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
+THE SOFTWARE.
+*/
+
 #define _CRT_SECURE_NO_WARNINGS
 #include "kernels.h"
 #include "lens_distortion_remap.h"
@@ -179,7 +201,7 @@ static vx_status VX_CALLBACK calc_lens_distortionwarp_map_opencl_codegen(
 
 	char item[8192];
 	if (pad_img){
-		sprintf(item,
+		snprintf(item, sizeof(item),
 			"#pragma OPENCL EXTENSION cl_amd_media_ops : enable\n"
 			"#pragma OPENCL EXTENSION cl_amd_media_ops2 : enable\n"
 			"\n"
@@ -244,7 +266,7 @@ static vx_status VX_CALLBACK calc_lens_distortionwarp_map_opencl_codegen(
 	}
 	else
 	{
-		sprintf(item,
+		snprintf(item, sizeof(item),
 			"#pragma OPENCL EXTENSION cl_amd_media_ops : enable\n"
 			"#pragma OPENCL EXTENSION cl_amd_media_ops2 : enable\n"
 			"\n"
@@ -533,7 +555,7 @@ static vx_status VX_CALLBACK compute_default_camIdx_opencl_codegen(
 	opencl_global_work[0] = (((out_width + 15) >> 4) + 7) & ~7;
 	opencl_global_work[1] = (out_height + 7) & ~7;
 	char item[8192];
-	sprintf(item,
+	snprintf(item, sizeof(item),
 		"#pragma OPENCL EXTENSION cl_amd_media_ops : enable\n"
 		"#pragma OPENCL EXTENSION cl_amd_media_ops2 : enable\n"
 		"\n"
@@ -723,7 +745,7 @@ static vx_status VX_CALLBACK extend_padding_dilate_opencl_codegen(
 	opencl_global_work[0] = (((out_width + 7) >> 3) + 7) & ~7;
 	opencl_global_work[1] = (out_height + 7) & ~7;
 	char item[8192];
-	sprintf(item,
+	snprintf(item, sizeof(item),
 		"#pragma OPENCL EXTENSION cl_amd_media_ops : enable\n"
 		"#pragma OPENCL EXTENSION cl_amd_media_ops2 : enable\n"
 		"\n"

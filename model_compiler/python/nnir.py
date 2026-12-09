@@ -1,4 +1,4 @@
-# Copyright (c) 2018 - 2022 Advanced Micro Devices, Inc. All rights reserved.
+# Copyright (c) 2018 - 2024 Advanced Micro Devices, Inc. All rights reserved.
 #
 # Permission is hereby granted, free of charge, to any person obtaining a copy
 # of this software and associated documentation files (the "Software"), to deal
@@ -123,12 +123,12 @@ class IrAttr(object):
         self.dict_set = []
 
     def set(self,name,value):
-        if not name in self.dict_values:
+        if name not in self.dict_values:
             raise ValueError("Unsupported IR attribute: {}".format(name))
         if type(value) != type(self.dict_values[name]):
             raise ValueError("Invalid IR attribute value type: {} for {}".format(type(value).__name__, name))
         self.dict_values[name] = value
-        if not name in self.dict_set:
+        if name not in self.dict_set:
             self.dict_set.append(name)
 
     def is_set(self,name):
@@ -227,7 +227,7 @@ class IrNode(object):
         }
 
     def set(self,type,inputs,outputs,attr):
-        if not type in self.dict_types or self.dict_types[type] == 0:
+        if type not in self.dict_types or self.dict_types[type] == 0:
             print('ERROR: IrNode.set: operation "%s" not supported' % (type))
             sys.exit(1)
         self.type = type
@@ -281,9 +281,9 @@ class IrGraph(object):
         self.tensor_dict[tensor.name] = tensor
         self.tensor_types[tensor.name] = tensor.type
         self.tensor_shapes[tensor.name] = tensor.shape
-        if self.all_F032 == True and tensor.type != 'F032':
+        if self.all_F032 == True and tensor.type == 'F016':
             self.all_F032 = False
-        if self.all_F016 == True and tensor.type != 'F016':
+        if self.all_F016 == True and tensor.type == 'F032':
             self.all_F016 = False
         self.output_names.append(tensor.name)
 
@@ -294,20 +294,20 @@ class IrGraph(object):
         self.tensor_dict[tensor.name] = tensor
         self.tensor_types[tensor.name] = tensor.type
         self.tensor_shapes[tensor.name] = tensor.shape
-        if self.all_F032 == True and tensor.type != 'F032':
+        if self.all_F032 == True and tensor.type == 'F016':
             self.all_F032 = False
-        if self.all_F016 == True and tensor.type != 'F016':
+        if self.all_F016 == True and tensor.type == 'F032':
             self.all_F016 = False
 
     def addLocal(self,tensor):
         self.tensor_dict[tensor.name] = tensor
         self.tensor_types[tensor.name] = tensor.type
         self.tensor_shapes[tensor.name] = tensor.shape
-        if self.all_F032 == True and tensor.type != 'F032':
+        if self.all_F032 == True and tensor.type == 'F016':
             self.all_F032 = False
-        if self.all_F016 == True and tensor.type != 'F016':
+        if self.all_F016 == True and tensor.type == 'F032':
             self.all_F016 = False
-        if not tensor.name in self.output_names:
+        if tensor.name not in self.output_names:
             self.locals.append(tensor)
 
     def addNode(self,node):
@@ -873,7 +873,7 @@ class IrGraph(object):
         for name in self.tensor_dict:
             fullTensorList.append(name)
         for name in fullTensorList:
-            if not name in usedTensorList:
+            if name not in usedTensorList:
                 self.removeTensor(name)
 
     def updateBatchSize(self,batchSize):
@@ -901,22 +901,26 @@ class IrGraph(object):
                 keepAsFP32.append(node.inputs[4])
         if self.all_F032:
             for tensor in self.inputs:
-                tensor.type = 'F016'
-                self.tensor_types[tensor.name] = tensor.type
-                self.tensor_dict[tensor.name] = tensor
-            for tensor in self.outputs:
-                tensor.type = 'F016'
-                self.tensor_types[tensor.name] = tensor.type
-                self.tensor_dict[tensor.name] = tensor
-            for tensor in self.locals:
-                tensor.type = 'F016'
-                self.tensor_types[tensor.name] = tensor.type
-                self.tensor_dict[tensor.name] = tensor
-            for tensor in self.initializers:
-                if tensor.name not in keepAsFP32:    
+                if tensor.type == 'F032':
                     tensor.type = 'F016'
                     self.tensor_types[tensor.name] = tensor.type
                     self.tensor_dict[tensor.name] = tensor
+            for tensor in self.outputs:
+                if tensor.type == 'F032':
+                    tensor.type = 'F016'
+                    self.tensor_types[tensor.name] = tensor.type
+                    self.tensor_dict[tensor.name] = tensor
+            for tensor in self.locals:
+                if tensor.type == 'F032':
+                    tensor.type = 'F016'
+                    self.tensor_types[tensor.name] = tensor.type
+                    self.tensor_dict[tensor.name] = tensor
+            for tensor in self.initializers:
+                if tensor.name not in keepAsFP32:    
+                    if tensor.type == 'F032':
+                        tensor.type = 'F016'
+                        self.tensor_types[tensor.name] = tensor.type
+                        self.tensor_dict[tensor.name] = tensor
             for idx, binary in enumerate(self.binaries):
                 if binary not in keepAsFP32:
                     weight = np.frombuffer(self.binaries[binary], dtype=np.float32)
@@ -1010,7 +1014,7 @@ class IrGraph(object):
             nodesToRemove = []
             for node in self.nodes:
                 # first change batch_norm into muladd
-                if node.type == 'batch_norm':
+                if node.type == 'batch_norm' and prevNode is not None:
                     scale = np.frombuffer(self.binaries[node.inputs[1]], dtype=npType)
                     offset = np.frombuffer(self.binaries[node.inputs[2]], dtype=npType)
                     mean = np.frombuffer(self.binaries[node.inputs[3]], dtype=npType)
@@ -1033,7 +1037,7 @@ class IrGraph(object):
                     prevNode = node
                     prevOutput = node.outputs[0]
                 elif node.type == 'copy':
-                    if prevSkipNode != None:
+                    if prevSkipNode is not None:
                         prevSkipNode.outputs[0] = node.outputs[0]
                     else:
                         prevNode.outputs[0] = node.outputs[0]
@@ -1041,7 +1045,7 @@ class IrGraph(object):
                     nodesToRemove.append(node)
                     fusedAnOp = True
                 elif node.type == 'transpose':
-                    if prevSkipNode != None:
+                    if prevSkipNode is not None:
                         prevSkipNode.outputs[0] = node.outputs[0]
                     else:
                         prevNode.outputs[0] = node.outputs[0]
@@ -1077,7 +1081,7 @@ class IrGraph(object):
                         node.inputs.append(tensor.name)
                     else:
                         bias = np.frombuffer(self.binaries[node.inputs[2]], dtype=npType)
-                    bias = bias + offset * np.sum(np.split(weight, K),axis=1)
+                    bias = bias + offset * np.sum(np.split(weight, K), axis=1)
                     weight = weight * np.repeat(scale, N)
                     self.addBinary(node.inputs[1], weight.view())
                     self.addBinary(node.inputs[2], bias.view())
@@ -1089,7 +1093,7 @@ class IrGraph(object):
                     fusedAnOp = True
                 elif prevNode.type == 'conv' and prevOutput == node.inputs[0] \
                         and (node.type == 'mul' or node.type == 'add' or node.type == 'muladd') \
-                        and tensorReadCount[prevOutput] == 1:
+                        and tensorReadCount[prevOutput] == 1 and node.inputs[1] in self.binaries.keys():
                     weight_shape = self.tensor_shapes[prevNode.inputs[1]]
                     K = weight_shape[0]
                     N = weight_shape[3] if len(weight_shape) == 2 else np.prod(weight_shape[1:4])
@@ -1120,7 +1124,7 @@ class IrGraph(object):
                     weight = weight * np.repeat(scale, N)
                     self.addBinary(prevNode.inputs[1], weight.view())
                     self.addBinary(prevNode.inputs[2], bias.view())
-                    if prevSkipNode != None:
+                    if prevSkipNode is not None:
                         prevSkipNode.outputs[0] = node.outputs[0]
                     else:
                         prevNode.outputs[0] = node.outputs[0]
@@ -1141,7 +1145,7 @@ class IrGraph(object):
                         leaky_alpha = 0.0
                     prevNode.attr.set('mode', 1)
                     prevNode.attr.set('alpha', leaky_alpha)
-                    if prevSkipNode != None:
+                    if prevSkipNode is not None:
                         prevSkipNode.outputs[0] = node.outputs[0]
                     else:
                         prevNode.outputs[0] = node.outputs[0]
@@ -1196,8 +1200,9 @@ class IrGraph(object):
                     prevSkipNode = None
                     prevOutput = node.outputs[0]
                     fusedAnOp = True
-                elif prevNode.type == 'add' and node.type == 'muladd' and \
-                        prevOutput == node.inputs[0] and tensorReadCount[prevOutput] == 1:
+                elif prevNode.type == 'add' and node.type == 'muladd' and prevOutput == node.inputs[0] \
+                        and tensorReadCount[prevOutput] == 1 and node.inputs[1] in self.binaries.keys() \
+                            and prevNode.inputs[1] in self.binaries.keys():
                     ck = np.frombuffer(self.binaries[prevNode.inputs[1]], dtype=npType)
                     scale = np.frombuffer(self.binaries[node.inputs[1]], dtype=npType)
                     offset = np.frombuffer(self.binaries[node.inputs[2]], dtype=npType)

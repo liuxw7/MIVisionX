@@ -1,4 +1,4 @@
-# Copyright (c) 2018 - 2022 Advanced Micro Devices, Inc. All rights reserved.
+# Copyright (c) 2018 - 2024 Advanced Micro Devices, Inc. All rights reserved.
 #
 # Permission is hereby granted, free of charge, to any person obtaining a copy
 # of this software and associated documentation files (the "Software"), to deal
@@ -29,7 +29,8 @@ from builtins import str
 from builtins import range
 import os, sys, struct
 import datetime, pytz
-from nnir import *
+import nnir as ir
+import numpy as np
 
 tensor_type_nnir2openvx = {
     'F032' : 'VX_TYPE_FLOAT32',
@@ -46,7 +47,7 @@ def generateLicenseForCPP(f):
 """/*
 MIT License
 
-Copyright (c) 2018 - 2022 Advanced Micro Devices, Inc. All rights reserved.
+Copyright (c) 2018 - 2024 Advanced Micro Devices, Inc. All rights reserved.
 
 Permission is hereby granted, free of charge, to any person obtaining a copy
 of this software and associated documentation files (the "Software"), to deal
@@ -76,7 +77,7 @@ def generateLicenseForScript(f):
 #
 # MIT License
 #
-# Copyright (c) 2018 - 2022 Advanced Micro Devices, Inc.
+# Copyright (c) 2018 - 2024 Advanced Micro Devices, Inc.
 #
 # Permission is hereby granted, free of charge, to any person obtaining a copy
 # of this software and associated documentation files (the "Software"), to deal
@@ -108,27 +109,39 @@ def generateCMakeFiles(graph,outputFolder):
         generateLicenseForScript(f)
         f.write( \
 """
-cmake_minimum_required (VERSION 3.0)
-
-project (annmodule)
-
-set(CMAKE_CXX_STANDARD 11)
-
-set(ROCM_PATH /opt/rocm CACHE PATH "ROCm Installation Path")
+cmake_minimum_required(VERSION 3.10)
+# ROCM Path
+if(DEFINED ENV{ROCM_PATH})
+    set(ROCM_PATH $ENV{ROCM_PATH} CACHE PATH "Default ROCm installation path")
+elseif(ROCM_PATH)
+    message("-- INFO:ROCM_PATH Set -- ${ROCM_PATH}")
+else()
+    set(ROCM_PATH /opt/rocm CACHE PATH "Default ROCm installation path")
+endif()
+# Set AMD Clang as default compiler
+set(CMAKE_CXX_STANDARD 17)
+set(CMAKE_CXX_STANDARD_REQUIRED On)
+set(CMAKE_CXX_EXTENSIONS ON)
+if(NOT DEFINED CMAKE_CXX_COMPILER AND EXISTS "${ROCM_PATH}/lib/llvm/bin/amdclang++")
+    set(CMAKE_C_COMPILER ${ROCM_PATH}/lib/llvm/bin/amdclang)
+    set(CMAKE_CXX_COMPILER ${ROCM_PATH}/lib/llvm/bin/amdclang++)
+endif()
+project(annmodule)
 
 list(APPEND CMAKE_MODULE_PATH ${PROJECT_SOURCE_DIR}/cmake)
 
 #find the OPENVX backend type
 set(OPENVX_BACKEND_OPENCL_FOUND 0)
 set(OPENVX_BACKEND_HIP_FOUND 0)
-if(EXISTS ${ROCM_PATH}/mivisionx/include/openvx_backend.h)
-    file(READ ${ROCM_PATH}/mivisionx/include/openvx_backend.h OPENVX_BACKEND_FILE)
+#TBD: ADD FindMIVisionX.cmake
+if(EXISTS ${ROCM_PATH}/include/mivisionx/openvx_backend.h)
+    file(READ ${ROCM_PATH}/include/mivisionx/openvx_backend.h OPENVX_BACKEND_FILE)
     string(REGEX MATCH "ENABLE_OPENCL ([0-9]*)" _ ${OPENVX_BACKEND_FILE})
     set(OPENVX_BACKEND_OPENCL_FOUND ${CMAKE_MATCH_1})
     string(REGEX MATCH "ENABLE_HIP ([0-9]*)" _ ${OPENVX_BACKEND_FILE})
     set(OPENVX_BACKEND_HIP_FOUND ${CMAKE_MATCH_1})
 else()
-    message("-- ${Red}WARNING: ${ROCM_PATH}/mivisionx/include/openvx_backend.h file Not Found. please install the latest mivisionx! ${ColourReset}")
+    message("-- ${Red}WARNING: ${ROCM_PATH}/include/mivisionx/openvx_backend.h file Not Found. please install the latest mivisionx! ${ColourReset}")
 endif()
 
 find_package(OpenCV QUIET)
@@ -145,13 +158,12 @@ if (OPENVX_BACKEND_OPENCL_FOUND)
     include_directories(${OpenCL_INCLUDE_DIRS} ${OpenCL_INCLUDE_DIRS}/Headers )
 endif()
 
-include_directories(${ROCM_PATH}/mivisionx/include)
-
-link_directories(${ROCM_PATH}/mivisionx/lib)
+include_directories(${ROCM_PATH}/include ${ROCM_PATH}/include/mivisionx)
+link_directories(${ROCM_PATH}/lib)
 
 list(APPEND SOURCES annmodule.cpp)
 add_library(${PROJECT_NAME} SHARED ${SOURCES})
-set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -msse4.2 -mf16c -std=c++11")
+set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -msse4.2 -mf16c")
 
 if (OPENVX_BACKEND_OPENCL_FOUND)
     target_link_libraries(${PROJECT_NAME} openvx vx_nn pthread ${OpenCL_LIBRARIES})
@@ -161,9 +173,19 @@ endif()
 
 add_executable(anntest anntest.cpp)
 if(OpenCV_FOUND)
-  target_compile_definitions(anntest PUBLIC ENABLE_OPENCV=1)
-  include_directories(${OpenCV_INCLUDE_DIRS})
-  target_link_libraries(anntest ${OpenCV_LIBRARIES})
+    if(${OpenCV_VERSION_MAJOR} EQUAL 3 OR ${OpenCV_VERSION_MAJOR} EQUAL 4)
+        target_compile_definitions(anntest PUBLIC ENABLE_OPENCV=1)
+        include_directories(${OpenCV_INCLUDE_DIRS})
+        target_link_libraries(anntest ${OpenCV_LIBRARIES})
+        if(${OpenCV_VERSION_MAJOR} EQUAL 4)
+	        target_compile_definitions(anntest PUBLIC USE_OPENCV_4=1)
+        else()
+	        target_compile_definitions(anntest PUBLIC USE_OPENCV_4=0)
+        endif()
+    else()
+        target_compile_definitions(anntest PUBLIC ENABLE_OPENCV=0)
+        message("-- NOTE: anntest -- OpenCV Version-${OpenCV_VERSION_MAJOR}.${OpenCV_VERSION_MINOR}.X Not Supported")
+    endif()
 else(OpenCV_FOUND)
   target_compile_definitions(anntest PUBLIC ENABLE_OPENCV=0)
 endif(OpenCV_FOUND)
@@ -175,7 +197,7 @@ else()
 endif()
 
 add_library(annpython SHARED annpython.cpp)
-set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -msse4.2 -mf16c -std=c++11")
+set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -msse4.2 -mf16c")
 
 if (OPENVX_BACKEND_OPENCL_FOUND)
     target_link_libraries(annpython ${PROJECT_NAME} openvx vx_nn pthread ${OpenCL_LIBRARIES})
@@ -213,7 +235,7 @@ else()
         $ENV{AMDAPPSDKROOT}/include
         $ENV{CUDA_PATH}/include
         PATHS
-        ${ROCM_PATH}/opencl/include
+        ${ROCM_PATH}/include
         /usr/include
         /usr/local/include
         /usr/local/cuda/include
@@ -232,7 +254,7 @@ else()
             DOC "OpenCL dynamic library path"
             PATH_SUFFIXES x86_64 x64 x86_64/sdk
             PATHS
-            ${ROCM_PATH}/opencl/lib/
+            ${ROCM_PATH}/lib/
             /usr/lib
             /usr/local/cuda/lib
             /opt/cuda/lib
@@ -247,7 +269,7 @@ else()
             DOC "OpenCL dynamic library path"
             PATH_SUFFIXES x86 Win32
             PATHS
-            ${ROCM_PATH}/opencl/lib/
+            ${ROCM_PATH}/lib/
             /usr/lib
             /usr/local/cuda/lib
             /opt/cuda/lib
@@ -263,12 +285,12 @@ else()
     set(OpenCL_LIBRARIES ${OPENCL_LIBRARIES} CACHE INTERNAL "")
     set(OpenCL_INCLUDE_DIRS ${OPENCL_INCLUDE_DIRS} CACHE INTERNAL "")
 
-    if(EXISTS "${ROCM_PATH}/opencl/lib/libOpenCL.so")
-        if(NOT "${OPENCL_LIBRARIES}" STREQUAL "${ROCM_PATH}/opencl/lib/libOpenCL.so")
+    if(EXISTS "${ROCM_PATH}/lib/libOpenCL.so")
+        if(NOT "${OPENCL_LIBRARIES}" STREQUAL "${ROCM_PATH}/lib/libOpenCL.so")
             message("-- OpenCL Found - ${OPENCL_LIBRARIES}")
             message("-- ROCm OpenCL Found - Force OpenCL_LIBRARIES & OpenCL_INCLUDE_DIRS to use ROCm OpenCL")
-            set(OpenCL_LIBRARIES ${ROCM_PATH}/opencl/lib/libOpenCL.so CACHE INTERNAL "")
-            set(OpenCL_INCLUDE_DIRS ${ROCM_PATH}/opencl/include CACHE INTERNAL "")
+            set(OpenCL_LIBRARIES ${ROCM_PATH}/lib/libOpenCL.so CACHE INTERNAL "")
+            set(OpenCL_INCLUDE_DIRS ${ROCM_PATH}/include CACHE INTERNAL "")
         endif()
     else()
         message("-- ROCm OpenCL Not Found}")
@@ -373,7 +395,7 @@ static vx_status initializeTensor(vx_context context, vx_tensor tensor, FILE * f
     vx_uint32 h[2] = { 0 };
     fread(h, 1, sizeof(h), fp);
     if(h[0] != 0xf00dd1e1 || (vx_size)h[1] != (count*itemsize)) {
-      vxAddLogEntry((vx_reference)tensor, VX_FAILURE, "ERROR: invalid data (magic,size)=(0x%x,%d) in %%s at byte position %d -- expected size is %ld\\n", h[0], h[1], binaryFilename, ftell(fp)-sizeof(h), count*itemsize);
+      vxAddLogEntry((vx_reference)tensor, VX_FAILURE, "ERROR: invalid data (magic,size)=(0x%x,%d) in %s at byte position %d -- expected size is %ld\\n", h[0], h[1], binaryFilename, ftell(fp)-sizeof(h), count*itemsize);
       return VX_FAILURE;
     }
 
@@ -458,7 +480,7 @@ static vx_status initializeTensor(vx_context context, vx_tensor tensor, FILE * f
         for tensor in graph.outputs:
             outputList.append(tensor.name)
         for idx, tensor in enumerate(graph.locals):
-            if (not tensor.name in outputList) and (not tensor.name in localList[:idx]):
+            if (tensor.name not in outputList) and (tensor.name not in localList[:idx]):
                 tensor.shape = [int(v) for v in tensor.shape]
                 f.write( \
 """    vx_size dims_%s[%d] = { %s };
@@ -507,7 +529,7 @@ static vx_status initializeTensor(vx_context context, vx_tensor tensor, FILE * f
       ERROR_CHECK_STATUS(vxReleaseScalar(&s_alpha));
 """ %(alpha))
                 if (node.attr.get('group') > 1):
-                    group = node.attr.get('group');
+                    group = node.attr.get('group')
                     f.write( \
 """      vx_int32 groupCount = %d;
       vx_scalar s_groupCount = vxCreateScalarWithSize(context, VX_TYPE_INT32, &groupCount, sizeof(groupCount));
@@ -847,7 +869,7 @@ static vx_status initializeTensor(vx_context context, vx_tensor tensor, FILE * f
       ERROR_CHECK_OBJECT(node);
 """ % (node.inputs[0], node.outputs[0]))
                 if (node.attr.get('axis') > 1):
-                    axis = node.attr.get('axis');
+                    axis = node.attr.get('axis')
                     f.write( \
 """      vx_int32 axis = %d;
       vx_scalar s_axis = vxCreateScalarWithSize(context, VX_TYPE_INT32, &axis, sizeof(axis));
@@ -943,7 +965,7 @@ static vx_status initializeTensor(vx_context context, vx_tensor tensor, FILE * f
     }    
 """ % (node.inputs[0], node.outputs[0]))
                 else:
-                    raise ValueError("Unsupported scaling factor: {}".format(factor))
+                    raise ValueError("Unsupported scaling factor: {}".format(zoom_factor))
             elif node.type == 'crop':
                 offset = node.attr.get('offset')
                 f.write( \
@@ -1024,7 +1046,7 @@ static vx_status initializeTensor(vx_context context, vx_tensor tensor, FILE * f
     % (node.inputs[0], node.inputs[1], node.inputs[2], node.attr.get('num_classes'), node.attr.get('share_location'), node.attr.get('background_label_id'), \
          node.attr.get('nms_threshold'), node.attr.get('code_type'), node.attr.get('keep_top_k'), node.attr.get('variance_encoded_in_target'), node.outputs[0]))
                 if (node.attr.get('top_k') > -1):
-                    top_k = node.attr.get('top_k');
+                    top_k = node.attr.get('top_k')
                     f.write( \
 """      vx_int32 top_k = %d;
       vx_scalar s_topK = vxCreateScalarWithSize(context, VX_TYPE_INT32, &top_k, sizeof(top_k));
@@ -1032,7 +1054,7 @@ static vx_status initializeTensor(vx_context context, vx_tensor tensor, FILE * f
       ERROR_CHECK_STATUS(vxReleaseScalar(&s_topK));
 """ % (top_k))
                 if (node.attr.get('confidence_threshold') > -sys.float_info.max):
-                    confidence_threshold = node.attr.get('confidence_threshold');
+                    confidence_threshold = node.attr.get('confidence_threshold')
                     f.write( \
 """      vx_float32 confidence_threshold = %f;
       vx_scalar s_confidence_threshold = vxCreateScalarWithSize(context, VX_TYPE_FLOAT32, &confidence_threshold, sizeof(confidence_threshold));
@@ -1040,7 +1062,7 @@ static vx_status initializeTensor(vx_context context, vx_tensor tensor, FILE * f
       ERROR_CHECK_STATUS(vxReleaseScalar(&s_confidence_threshold));
 """ % (confidence_threshold))
                 if (node.attr.get('eta') > 0.0 and node.attr.get('eta') <= 1.0):
-                    eta = node.attr.get('eta');
+                    eta = node.attr.get('eta')
                     f.write( \
 """      vx_float32 eta = %f;
       vx_scalar s_eta = vxCreateScalarWithSize(context, VX_TYPE_FLOAT32, &eta, sizeof(eta));
@@ -1198,7 +1220,7 @@ static vx_status initializeTensor(vx_context context, vx_tensor tensor, FILE * f
     // release local tensors
 """)
         for idx, tensor in enumerate(graph.locals):
-            if (not tensor.name in outputList) and (not tensor.name in localList[:idx]):
+            if (tensor.name not in outputList) and (tensor.name not in localList[:idx]):
                 f.write( \
 """    ERROR_CHECK_STATUS(vxReleaseTensor(&%s));
 """ %(tensor.name))
@@ -1228,7 +1250,7 @@ def generatePythonH(graph, fileName, virtual_tensor_flag):
 #include <VX/vx.h>
 #include <map>
 #include <string>
-#include <half.hpp>
+#include <half/half.hpp>
 using half_float::half;
 
 ////
@@ -1254,7 +1276,7 @@ typedef struct pyif_ann_handle_t {
 extern "C" VX_API_ENTRY const char *    VX_API_CALL annQueryInference();
 """)
         if virtual_tensor_flag == 0:
-        	f.write( \
+            f.write( \
 """extern "C" VX_API_ENTRY const char *    VX_API_CALL annQueryLocals();
 """)
         f.write( \
@@ -1268,7 +1290,7 @@ extern "C" VX_API_ENTRY int             VX_API_CALL annCopyFromInferenceOutput(p
 """extern "C" VX_API_ENTRY int             VX_API_CALL annCopyFromInferenceOutput_%d(pyif_ann_handle handle, float * out_ptr, size_t out_size);
 """ % (i))
         if virtual_tensor_flag == 0:
-        	f.write( \
+            f.write( \
 """extern "C" VX_API_ENTRY int             VX_API_CALL annCopyFromInferenceLocal(pyif_ann_handle handle, const char *tensorName, float * out_ptr, size_t out_size);
 """)
         f.write( \
@@ -1363,7 +1385,7 @@ VX_API_ENTRY const char * VX_API_CALL annQueryInference()
 {
     return "%s";
 }
-""" % (configLocals));
+""" % (configLocals))
 
             f.write( \
 """
@@ -1809,7 +1831,7 @@ VX_API_ENTRY int VX_API_CALL annCopyFromInferenceLocal(pyif_ann_handle handle, c
     }
 """ % (input_shape[0]))
                 elif input_data_type == "F016":
-	                f.write (\
+                    f.write (\
 """     else if(out_size/(2*%d) != stride[3]) {
         status = VX_FAILURE;
         printf("ERROR: annCopyFromInferenceLocal: invalid output buffer size (must be %%d) -- got %%d\\n", (int)stride[3],(int)out_size);
@@ -1861,7 +1883,7 @@ class AnnAPI:
         self.annQueryInference.argtypes = []
 """)
         if virtual_tensor_flag == 0:
-        	f.write( \
+            f.write( \
 """        self.annQueryLocals = self.lib.annQueryLocals
         self.annQueryLocals.restype = ctypes.c_char_p
         self.annQueryLocals.argtypes = []
@@ -1881,7 +1903,7 @@ class AnnAPI:
         self.annCopyFromInferenceOutput.argtypes = [ctypes.c_void_p, ndpointer(ctypes.c_float, flags="C_CONTIGUOUS"), ctypes.c_size_t]
 """)
         if virtual_tensor_flag == 0:
-        	f.write( \
+            f.write( \
 """        self.annCopyFromInferenceLocal = self.lib.annCopyFromInferenceLocal
         self.annCopyFromInferenceLocal.restype = ctypes.c_int
         self.annCopyFromInferenceLocal.argtypes = [ctypes.c_void_p, ctypes.c_char_p, ndpointer(ctypes.c_float, flags="C_CONTIGUOUS"), ctypes.c_size_t]
@@ -1970,16 +1992,17 @@ def generateTestCPP(graph,argmaxOutput,fileName,virtual_tensor_flag):
 #include <chrono>
 #include <unistd.h>
 #include <math.h>
-#include <half.hpp>
+#include <half/half.hpp>
 #include <immintrin.h>
 #include <map>
 using half_float::half;
 
 #if ENABLE_OPENCV
 #include <opencv2/opencv.hpp>
-#include <opencv/cv.h>
-#include <opencv/highgui.h>
 using namespace cv;
+#if USE_OPENCV_4
+#define CV_LOAD_IMAGE_COLOR IMREAD_COLOR
+#endif
 #endif
 
 #define ERROR_CHECK_OBJECT(obj) { vx_status status = vxGetStatus((vx_reference)(obj)); if(status != VX_SUCCESS) { vxAddLogEntry((vx_reference)context, status     , "ERROR: failed with status = (%d) at " __FILE__ "#%d\\n", status, __LINE__); return status; } }
@@ -2079,7 +2102,7 @@ static vx_status copyTensor(std::string tensorName, vx_tensor tensor, std::strin
         {
             for(size_t n = 0; n < dims[3]; n++) {
                 char imgFileName[1024];
-                sprintf(imgFileName, fileName.c_str(), (int)n);
+                snprintf(imgFileName, sizeof(imgFileName), fileName.c_str(), (int)n);
                 Mat img;
                 img = imread(imgFileName, CV_LOAD_IMAGE_COLOR);
                 if(!img.data || img.rows != dims[1] || img.cols != dims[0]) {
@@ -2261,7 +2284,7 @@ static vx_status copyTensor(std::string tensorName, vx_tensor tensor, std::strin
         {
             for(size_t n = 0; n < N; n++) {
                 char imgFileName[1024];
-                sprintf(imgFileName, fileName.c_str(), (int)n);
+                snprintf(imgFileName, sizeof(imgFileName), fileName.c_str(), (int)n);
                 Mat img(dims[1], dims[0], %s);
                 if(!img.data || img.rows != H || img.cols != W) {
                     printf("ERROR: invalid image or dimensions: %%s\\n", imgFileName);
@@ -2681,7 +2704,7 @@ int main(int argc, const char ** argv)
 """ % (tensor.name, tensor.name, tensor.name, tensor.name))
         if virtual_tensor_flag == 0:
             for tensor in graph.locals:
-            	f.write( \
+                f.write( \
 """
     // save tensor %s
     auto it_%s = tensorMap.find("%s");
@@ -2769,9 +2792,9 @@ Usage: python nnir_to_openvx.py [OPTIONS] <nnirInputFolder> <outputFolder>
     ...
 
 """
-    pos = 1;
+    pos = 1
     argmaxOutput = None
-    virtual_tensor_flag = 1;
+    virtual_tensor_flag = 1
     while len(sys.argv[pos:]) >= 2 and sys.argv[pos][:2] == '--':
         if sys.argv[pos] == '--argmax':
             argmaxOutput = sys.argv[pos+1]
@@ -2802,15 +2825,15 @@ Usage: python nnir_to_openvx.py [OPTIONS] <nnirInputFolder> <outputFolder>
     inputFolder = sys.argv[pos]
     outputFolder = sys.argv[pos+1]
     print('reading IR model from ' + inputFolder + ' ...')
-    graph = IrGraph(True)
+    graph = ir.IrGraph(True)
     graph.fromFile(inputFolder)
     for tensor in graph.outputs:
         if len(tensor.shape) == 1:
-            print('#OUTPUT-TENSOR: %s %d %d %d %d ' %(tensor.name, tensor.shape[0], 1, 1, 1));    
+            print('#OUTPUT-TENSOR: %s %d %d %d %d ' %(tensor.name, tensor.shape[0], 1, 1, 1))
         elif len(tensor.shape) == 2:
-            print('#OUTPUT-TENSOR: %s %d %d %d %d ' %(tensor.name, tensor.shape[0], tensor.shape[1], 1, 1));
+            print('#OUTPUT-TENSOR: %s %d %d %d %d ' %(tensor.name, tensor.shape[0], tensor.shape[1], 1, 1))
         elif len(tensor.shape) == 4:
-            print('#OUTPUT-TENSOR: %s %d %d %d %d ' %(tensor.name, tensor.shape[0], tensor.shape[1], tensor.shape[2], tensor.shape[3]));
+            print('#OUTPUT-TENSOR: %s %d %d %d %d ' %(tensor.name, tensor.shape[0], tensor.shape[1], tensor.shape[2], tensor.shape[3]))
     print('creating C code in ' + outputFolder + ' ...')
     generateCode(graph,argmaxOutput,outputFolder,virtual_tensor_flag)
 

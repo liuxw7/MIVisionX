@@ -6,12 +6,12 @@ If available, this project uses OpenCV for camera capture and image display.
 
 ## Prerequisites
 
-* **CPU**: 64-bit SSE4.2 or above
-* **GPU**: GFX7 or later [optional]
+* **CPU**: AMD64
+* **GPU**: AMD Radeon&trade; Graphics [optional]
 * Windows: install the latest drivers and OpenCL SDK download [optional]
 * Linux: install ROCm [optional]
 * OpenCV `3.4+` [optional]
-  + Set `OpenCV_DIR` environment variable to `OpenCV/build` folder
+  + `Windows`:Set `OpenCV_DIR` environment variable to `OpenCV/build` folder
 * Install `libssl-dev` on Linux [optional]
 
 ## RunVX Usage and GDF Syntax
@@ -30,9 +30,10 @@ If available, this project uses OpenCV for camera capture and image display.
       -root:<directory>
           Replace ~ in filenames with <directory> in the command-line and
           GDF file. The default value of '~' is current working directory.
-      -frames:[<start>:]<end>|eof|live
+      -frames:[<start>:]<end>|eof|loop|live
           Run the graph/node for specified frames or until eof or just as live.
           Use live to indicate that input is live until aborted by user.
+          Use -frames:[number of frames]:loop when you want to run on the same image the amount of times specified by the number of frames.
       -affinity:CPU|GPU[<device-index>]
           Set context affinity to CPU or GPU.
       -dump-profile
@@ -340,7 +341,7 @@ If available, this project uses OpenCV for camera capture and image display.
 Here are few examples that demonstrate use of RUNVX prototyping tool.
 
 ### Canny Edge Detector
-This example demonstrates building OpenVX graph for Canny edge detector. Use [face1.jpg](https://github.com/GPUOpen-ProfessionalCompute-Libraries/amdovx-core/blob/master/examples/images/face1.jpg) for this example.
+This example demonstrates building OpenVX graph for Canny edge detector. Use [face1.jpg](https://raw.githubusercontent.com/ROCm/MIVisionX/master/samples/images/face1.jpg) for this example.
 
     % runvx[.exe] file canny.gdf
 
@@ -367,7 +368,7 @@ File **canny.gdf**:
     node org.khronos.openvx.canny_edge_detector luma hyst gradient_size !NORM_L1 output
 
 ### Skintone Pixel Detector
-This example demonstrates building OpenVX graph for pixel-based skin tone detector [Peer et al. 2003]. Use [face1.jpg](https://github.com/GPUOpen-ProfessionalCompute-Libraries/amdovx-core/blob/master/examples/images/face1.jpg) for this example.
+This example demonstrates building OpenVX graph for pixel-based skin tone detector [Peer et al. 2003]. Use [face1.jpg](https://raw.githubusercontent.com/ROCm/MIVisionX/master/samples/images/face1.jpg) for this example.
 
     % runvx[.exe] file skintonedetect.gdf
 

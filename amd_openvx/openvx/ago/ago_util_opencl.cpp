@@ -1,5 +1,5 @@
 /* 
-Copyright (c) 2015 - 2022 Advanced Micro Devices, Inc. All rights reserved.
+Copyright (c) 2015 - 2024 Advanced Micro Devices, Inc. All rights reserved.
  
 Permission is hereby granted, free of charge, to any person obtaining a copy
 of this software and associated documentation files (the "Software"), to deal
@@ -32,7 +32,7 @@ static void clDumpBuffer(const char * fileNameFormat, cl_command_queue opencl_cm
 {
     if(!data->opencl_buffer) return;
     static int dumpBufferCount = 0; dumpBufferCount++;
-    char fileName[1024]; sprintf(fileName, fileNameFormat, dumpBufferCount);
+    char fileName[1024]; snprintf(fileName, sizeof(fileName), fileNameFormat, dumpBufferCount);
     cl_mem opencl_buffer = data->opencl_buffer;
     cl_uint gpu_buffer_offset = data->gpu_buffer_offset;
     cl_uint size = (cl_uint)0;
@@ -208,8 +208,13 @@ int agoGpuOclCreateContext(AgoContext * context, cl_context opencl_context)
         // create context
         context->opencl_context_imported = false;
         context->opencl_context = clCreateContextFromType(ctxprop, CL_DEVICE_TYPE_GPU, NULL, NULL, &status);
+        if (status == CL_DEVICE_NOT_FOUND) {
+          // try again, but this time any device type will do
+          context->opencl_context =
+            clCreateContextFromType(ctxprop, CL_DEVICE_TYPE_ALL, NULL, NULL, &status);
+        }
         if (!context || status != CL_SUCCESS) {
-            agoAddLogEntry(&context->ref, VX_FAILURE, "ERROR: clCreateContextFromType(CL_DEVICE_TYPE_GPU) => %d (failed)\n", status);
+            agoAddLogEntry(&context->ref, VX_FAILURE, "ERROR: clCreateContextFromType() => %d (failed)\n", status);
             return -1;
         }
     }
@@ -257,26 +262,40 @@ int agoGpuOclCreateContext(AgoContext * context, cl_context opencl_context)
     }
     context->isAmdMediaOpsSupported = strstr(extensions, "cl_amd_media_ops") ? true : false;
 #if defined(CL_VERSION_2_0)
-    agoAddLogEntry(&context->ref, VX_SUCCESS, "OK: OpenVX using GPU device#%d (%s) [%s] [SvmCaps " VX_FMT_SIZE " %d]\n", device_id, deviceName, deviceVersion, context->opencl_svmcaps, context->opencl_config_flags);
+    agoAddLogEntry(&context->ref, VX_SUCCESS, "OK: OpenVX using GPU device - %d: %s [%s] [CL_DEVICE_SVM_CAPABILITIES " VX_FMT_SIZE " %d]\n", device_id, deviceName, deviceVersion, context->opencl_svmcaps, context->opencl_config_flags);
 #else
-    agoAddLogEntry(&context->ref, VX_SUCCESS, "OK: OpenVX using GPU device#%d (%s) [%s] [%d]\n", device_id, deviceName, deviceVersion, context->opencl_config_flags);
+    agoAddLogEntry(&context->ref, VX_SUCCESS, "OK: OpenVX using GPU device - %d: %s [%s] [%d]\n", device_id, deviceName, deviceVersion, context->opencl_config_flags);
 #endif
-    memset(context->opencl_extensions, 0, sizeof(context->opencl_extensions));
-    status = clGetDeviceInfo(context->opencl_device_list[device_id], CL_DEVICE_EXTENSIONS, sizeof(context->opencl_extensions), context->opencl_extensions, NULL);
-    if (status) { 
-        agoAddLogEntry(&context->ref, VX_FAILURE, "ERROR: clGetDeviceInfo(%p,CL_DEVICE_EXTENSIONS) => %d\n", context->opencl_device_list[device_id], status);
-        return -1; 
+
+    size_t cl_ext_size = 0;
+    status = clGetDeviceInfo(context->opencl_device_list[device_id], CL_DEVICE_EXTENSIONS, 0, NULL, &cl_ext_size);
+    if (status) {
+        agoAddLogEntry(&context->ref, VX_FAILURE, "ERROR: clGetDeviceInfo(%p,CL_DEVICE_EXTENSIONS) for getting the value size => %d\n", context->opencl_device_list[device_id], status);
+        return -1;
     }
+
+    char *temp_ext_str = (char *) calloc(cl_ext_size, 1);
+
+    status = clGetDeviceInfo(context->opencl_device_list[device_id], CL_DEVICE_EXTENSIONS, cl_ext_size, temp_ext_str, NULL);
+
+    if (status != CL_SUCCESS) {
+        agoAddLogEntry(&context->ref, VX_FAILURE, "ERROR: clGetDeviceInfo(%p,CL_DEVICE_EXTENSIONS) => %d\n", context->opencl_device_list[device_id], status);
+        return -1;
+    }
+
+    context->opencl_extensions = std::string(temp_ext_str);
+    free (temp_ext_str);
+
 #if defined(CL_VERSION_2_0)
     context->opencl_svmcaps = 0;
     status = clGetDeviceInfo(context->opencl_device_list[device_id], CL_DEVICE_SVM_CAPABILITIES, sizeof(context->opencl_svmcaps), &context->opencl_svmcaps, NULL);
-    if (status) { 
+    if (status != CL_SUCCESS) {
         agoAddLogEntry(&context->ref, VX_FAILURE, "ERROR: clGetDeviceInfo(%p,CL_DEVICE_SVM_CAPABILITIES) => %d\n", context->opencl_device_list[device_id], status);
-        return -1; 
+        return -1;
     }
 #endif
     // get default OpenCL build options
-    strcpy(context->opencl_build_options, (context->opencl_config_flags & CONFIG_OPENCL_USE_1_2) ? "-cl-std=CL1.2" : "-cl-std=CL2.0");
+    strcpy(context->opencl_build_options, (context->opencl_config_flags & CONFIG_OPENCL_USE_1_2) ? "-cl-std=CL1.2" : "");
     // override build options with environment variable
     agoGetEnvironmentVariable("AGO_OPENCL_BUILD_OPTIONS", context->opencl_build_options, sizeof(context->opencl_build_options));
     // override affinity device_info
@@ -383,11 +402,14 @@ int agoGpuOclAllocBuffer(AgoData * data)
             }
             else {
                 vx_uint32 zero = 0;
-                err = clEnqueueFillBuffer(context->opencl_cmdq, dataMaster->opencl_buffer, &zero, sizeof(zero), 0, dataMaster->gpu_buffer_offset + dataMaster->size, 0, NULL, NULL);
+                cl_event event;
+                err = clEnqueueFillBuffer(context->opencl_cmdq, dataMaster->opencl_buffer, &zero, sizeof(zero), 0, dataMaster->gpu_buffer_offset + dataMaster->size, 0, NULL, &event);
                 if (err) {
                     agoAddLogEntry(&context->ref, VX_FAILURE, "ERROR: clEnqueueFillBuffer() => %d\n", err);
                     return -1;
                 }
+                // make sure clEnqueueFillBuffer() is done before executing another node
+                clWaitForEvents(1, &event);
             }
             if (dataMaster->u.img.isUniform) {
                 // make sure that CPU buffer is allocated
@@ -482,16 +504,13 @@ int agoGpuOclAllocBuffer(AgoData * data)
     else if (data->ref.type == VX_TYPE_LUT) {
         if (!data->opencl_buffer) {
             if (data->u.lut.type == VX_TYPE_UINT8) {
-                // allocal OpenCL image
                 cl_int err = -1;
-                cl_image_format format = { CL_INTENSITY, CL_UNORM_INT8 };
-                cl_image_desc desc = { CL_MEM_OBJECT_IMAGE1D, 256, 0, 0, 1, 0, 0, 0, 0, NULL };
-                data->opencl_buffer = data->opencl_buffer_allocated = agoGpuOclCreateImage(context, CL_MEM_READ_WRITE, &format, &desc, NULL, &err);
+                data->gpu_buffer_offset = 0;
+                data->opencl_buffer = data->opencl_buffer_allocated = agoGpuOclCreateBuffer(context, CL_MEM_READ_WRITE, data->size + data->gpu_buffer_offset, NULL, &err);
                 if (err) {
                     agoAddLogEntry(&context->ref, VX_FAILURE, "ERROR: agoGpuOclCreateImage(%p,CL_MEM_READ_WRITE,1D/U8,256,0,*) => %d (for LUT)\n", context->opencl_context, err);
                     return -1;
                 }
-                data->gpu_buffer_offset = 0;
             }
             else {
                 // normal opencl_buffer allocation
@@ -829,21 +848,20 @@ static int agoGpuOclSetKernelArgs(cl_kernel opencl_kernel, vx_uint32& kernelArgI
         if (agoGpuOclDataSetBufferAsKernelArg(data, opencl_kernel, kernelArgIndex, group) < 0)
             return -1;
         kernelArgIndex++;
-        if (data->u.lut.type != VX_TYPE_UINT8) {
-            // count and offset parameters
-            err = clSetKernelArg(opencl_kernel, (cl_uint)kernelArgIndex, sizeof(vx_uint32), &data->u.lut.count);
-            if (err) {
-                agoAddLogEntry(&data->ref, VX_FAILURE, "ERROR: clSetKernelArg(supernode,%d,*,lut:count) failed(%d) for group#%d\n", (cl_uint)kernelArgIndex, err, group);
-                return -1;
-            }
-            kernelArgIndex++;
-            err = clSetKernelArg(opencl_kernel, (cl_uint)kernelArgIndex, sizeof(vx_uint32), &data->u.lut.offset);
-            if (err) {
-                agoAddLogEntry(&data->ref, VX_FAILURE, "ERROR: clSetKernelArg(supernode,%d,*,lut:offset) failed(%d) for group#%d\n", (cl_uint)kernelArgIndex, err, group);
-                return -1;
-            }
-            kernelArgIndex++;
+        
+        // count and offset parameters
+        err = clSetKernelArg(opencl_kernel, (cl_uint)kernelArgIndex, sizeof(vx_uint32), &data->u.lut.count);
+        if (err) {
+            agoAddLogEntry(&data->ref, VX_FAILURE, "ERROR: clSetKernelArg(supernode,%d,*,lut:count) failed(%d) for group#%d\n", (cl_uint)kernelArgIndex, err, group);
+            return -1;
         }
+        kernelArgIndex++;
+        err = clSetKernelArg(opencl_kernel, (cl_uint)kernelArgIndex, sizeof(vx_uint32), &data->u.lut.offset);
+        if (err) {
+            agoAddLogEntry(&data->ref, VX_FAILURE, "ERROR: clSetKernelArg(supernode,%d,*,lut:offset) failed(%d) for group#%d\n", (cl_uint)kernelArgIndex, err, group);
+            return -1;
+        }
+        kernelArgIndex++;
     }
     else if (data->ref.type == VX_TYPE_REMAP) {
         if (agoGpuOclDataSetBufferAsKernelArg(data, opencl_kernel, kernelArgIndex, group) < 0)
@@ -938,7 +956,7 @@ static int agoGpuOclDataInputSync(AgoGraph * graph, cl_kernel opencl_kernel, vx_
                         int64_t etime = agoGetClockCounter();
                         graph->gpu_perf.buffer_write += etime - stime;
 #if ENABLE_DEBUG_DUMP_CL_BUFFERS
-                        char fileName[128]; sprintf(fileName, "input_%%04d_%dx%d.yuv", dataToSync->u.img.width, dataToSync->u.img.height);
+                        char fileName[128]; snprintf(fileName, sizeof(fileName), "input_%%04d_%dx%d.yuv", dataToSync->u.img.width, dataToSync->u.img.height);
                         clDumpBuffer(fileName, opencl_cmdq, dataToSync);
 #endif
                     }
@@ -1116,24 +1134,12 @@ static int agoGpuOclDataInputSync(AgoGraph * graph, cl_kernel opencl_kernel, vx_
                 if (agoGpuOclDataSetBufferAsKernelArg(data, opencl_kernel, kernelArgIndex, group) < 0)
                     return -1;
             }
-            kernelArgIndex += 1;
-            if (data->u.lut.type != VX_TYPE_UINT8) {
-                kernelArgIndex += 2;
-            }
+            kernelArgIndex += 3;
             if (need_read_access) {
                 if (!(data->buffer_sync_flags & AGO_BUFFER_SYNC_FLAG_DIRTY_SYNCHED)) {
                     if (data->buffer_sync_flags & (AGO_BUFFER_SYNC_FLAG_DIRTY_BY_NODE | AGO_BUFFER_SYNC_FLAG_DIRTY_BY_COMMIT)) {
                         int64_t stime = agoGetClockCounter();
-                        if (data->u.lut.type == VX_TYPE_UINT8) {
-                            size_t origin[3] = { 0, 0, 0 };
-                            size_t region[3] = { 256, 1, 1 };
-                            err = clEnqueueWriteImage(opencl_cmdq, data->opencl_buffer, CL_TRUE, origin, region, 256, 0, data->buffer, 0, NULL, NULL);
-                            if (err) {
-                                agoAddLogEntry(&data->ref, VX_FAILURE, "ERROR: clEnqueueWriteImage(lut) => %d\n", err);
-                                return -1;
-                            }
-                        }
-                        else if (data->u.lut.type == VX_TYPE_INT16) {
+                        if (data->u.lut.type == VX_TYPE_UINT8 || data->u.lut.type == VX_TYPE_INT16) {
                             cl_int err = clEnqueueWriteBuffer(opencl_cmdq, data->opencl_buffer, CL_TRUE, data->gpu_buffer_offset, data->size, data->buffer, 0, NULL, NULL);
                             if (err) {
                                 agoAddLogEntry(&data->ref, VX_FAILURE, "ERROR: agoGpuOclDataInputSync: clEnqueueWriteBuffer() => %d (for LUT)\n", err);
@@ -1196,7 +1202,7 @@ static int agoGpuOclDataInputSync(AgoGraph * graph, cl_kernel opencl_kernel, vx_
                     int64_t etime = agoGetClockCounter();
                     graph->gpu_perf.buffer_write += etime - stime;
 #if ENABLE_DEBUG_DUMP_CL_BUFFERS
-                    char fileName[128]; sprintf(fileName, "input_%%04d_tensor.raw");
+                    char fileName[128]; snprintf(fileName, sizeof(fileName), "input_%%04d_tensor.raw");
                     clDumpBuffer(fileName, opencl_cmdq, dataToSync);
 #endif
                 }
@@ -1334,47 +1340,47 @@ static std::string agoGpuOclData2Decl(AgoData * data, vx_uint32 index, vx_uint32
     // add the object to argument
     if (data->ref.type == VX_TYPE_IMAGE) {
         if (dataFlags & NODE_OPENCL_TYPE_NEED_IMGSIZE) {
-            sprintf(item, "uint p%d_width, uint p%d_height, ", index, index);
+            snprintf(item, sizeof(item), "uint p%d_width, uint p%d_height, ", index, index);
             code += item;
         }
-        sprintf(item, "__global uchar * p%d_buf, uint p%d_stride, uint p%d_offset", index, index, index);
+        snprintf(item, sizeof(item), "__global uchar * p%d_buf, uint p%d_stride, uint p%d_offset", index, index, index);
         code += item;
         if (dataFlags & DATA_OPENCL_FLAG_NEED_LOCAL) {
-            sprintf(item, ", __local uchar * p%d_lbuf", index);
+            snprintf(item, sizeof(item), ", __local uchar * p%d_lbuf", index);
             code += item;
         }
     }
     else if (data->ref.type == VX_TYPE_ARRAY) {
-        sprintf(item, "__global uchar * p%d_buf, uint p%d_offset, uint p%d_numitems", index, index, index);
+        snprintf(item, sizeof(item), "__global uchar * p%d_buf, uint p%d_offset, uint p%d_numitems", index, index, index);
         code += item;
     }
     else if (data->ref.type == VX_TYPE_SCALAR) {
-        sprintf(item, "%s p%d", (data->u.scalar.type == VX_TYPE_FLOAT32) ? "float" : "uint", index);
+        snprintf(item, sizeof(item), "%s p%d", (data->u.scalar.type == VX_TYPE_FLOAT32) ? "float" : "uint", index);
         code += item;
     }
     else if (data->ref.type == VX_TYPE_THRESHOLD) {
-        sprintf(item, "%s p%d", (data->u.thr.thresh_type == VX_THRESHOLD_TYPE_RANGE) ? "uint2" : "uint", index);
+        snprintf(item, sizeof(item), "%s p%d", (data->u.thr.thresh_type == VX_THRESHOLD_TYPE_RANGE) ? "uint2" : "uint", index);
         code += item;
     }
     else if (data->ref.type == VX_TYPE_MATRIX) {
         if (data->u.mat.type == VX_TYPE_FLOAT32 && data->u.mat.columns == 2 && data->u.mat.rows == 3) {
-            sprintf(item, "ago_affine_matrix_t p%d", index);
+            snprintf(item, sizeof(item), "ago_affine_matrix_t p%d", index);
             code += item;
         }
         else if (data->u.mat.type == VX_TYPE_FLOAT32 && data->u.mat.columns == 3 && data->u.mat.rows == 3) {
-            sprintf(item, "ago_perspective_matrix_t p%d", index);
+            snprintf(item, sizeof(item), "ago_perspective_matrix_t p%d", index);
             code += item;
         }
         else if (data->u.mat.type == VX_TYPE_FLOAT32) {
-            sprintf(item, "__global float p%d_buf, uint p%d_columns, p%d_uint rows", index, index, index);
+            snprintf(item, sizeof(item), "__global float p%d_buf, uint p%d_columns, p%d_uint rows", index, index, index);
             code += item;
         }
         else if (data->u.mat.type == VX_TYPE_INT32) {
-            sprintf(item, "__global int p%d_buf, uint p%d_columns, p%d_uint rows", index, index, index);
+            snprintf(item, sizeof(item), "__global int p%d_buf, uint p%d_columns, p%d_uint rows", index, index, index);
             code += item;
         }
         else if (data->u.mat.type == VX_TYPE_UINT8) {
-            sprintf(item, "__global uchar p%d_buf, uint p%d_columns, p%d_uint rows", index, index, index);
+            snprintf(item, sizeof(item), "__global uchar p%d_buf, uint p%d_columns, p%d_uint rows", index, index, index);
             code += item;
         }
         else {
@@ -1382,21 +1388,21 @@ static std::string agoGpuOclData2Decl(AgoData * data, vx_uint32 index, vx_uint32
         }
     }
     else if (data->ref.type == VX_TYPE_CONVOLUTION) {
-        sprintf(item, "COEF_" VX_FMT_SIZE "x" VX_FMT_SIZE " p%d", data->u.conv.columns, data->u.conv.rows, index);
+        snprintf(item, sizeof(item), "COEF_" VX_FMT_SIZE "x" VX_FMT_SIZE " p%d", data->u.conv.columns, data->u.conv.rows, index);
         code += item;
     }
     else if (data->ref.type == VX_TYPE_LUT) {
         if (data->u.lut.type == VX_TYPE_UINT8) {
-            sprintf(item, "__read_only image1d_t p%d", index);
+            snprintf(item, sizeof(item), "__global uchar * p%d_buf, uint p%d_count, uint p%d_offset", index, index, index);
             code += item;
         }
         else if (data->u.lut.type == VX_TYPE_INT16) {
-            sprintf(item, "__global short * p%d_buf, uint p%d_count, uint p%d_offset", index, index, index);
+            snprintf(item, sizeof(item), "__global short * p%d_buf, uint p%d_count, uint p%d_offset", index, index, index);
             code += item;
         }
     }
     else if (data->ref.type == VX_TYPE_REMAP) {
-        sprintf(item, "__global uchar * p%d_buf, uint p%d_stride", index, index);
+        snprintf(item, sizeof(item), "__global uchar * p%d_buf, uint p%d_stride", index, index);
         code += item;
     }
     else {
@@ -1419,54 +1425,69 @@ static void agoEmulateAmdMediaOpsInOpenCL(std::string& code)
     // Replace pragma with built in functions.
     if (code.find("#pragma OPENCL EXTENSION cl_amd_media_ops : enable") != std::string::npos)
     {
+        // There is a workaround through renamed functions and #defines because
+        // Intel CPU OpenCL for some reason declares the cl_amd_media_ops built-ins
+        // and includes the 'overloadable' attribute in the declarations. Since these
+        // definitions do not use the 'overloadable' (it's not standard OpenCL C), the
+        // definitions are not compatible with them, causing a build error due to
+        // a mismatching declaration.
         std::string clmediaopscode = OPENCL_FORMAT(
-            "inline uint amd_pack(float4 src){\n"
-            "	uint dst =  ((uint)(clamp (src.s0,0.0f,255.0f))     )\n"
-            "			  + ((uint)(clamp (src.s1,0.0f,255.0f))<< 8 ) \n"
-            "			  + ((uint)(clamp (src.s2,0.0f,255.0f))<< 16) \n"
-            "			  + ((uint)(clamp (src.s3,0.0f,255.0f))<< 24); \n"
+            "inline uint amd_pack_emu(float4 src){\n"
+            " int4 rounded = convert_int4_rte(src);\n"
+            "	uint dst =  ((uint)(clamp (rounded.s0, 0, 255))     )\n"
+            "			  + ((uint)(clamp (rounded.s1, 0, 255))<< 8 ) \n"
+            "			  + ((uint)(clamp (rounded.s2, 0, 255))<< 16) \n"
+            "			  + ((uint)(clamp (rounded.s3, 0, 255))<< 24); \n"
             "	return dst;\n"
             "}\n"
+            "#define amd_pack amd_pack_emu\n"
             "\n"
-            "inline float amd_unpack3(uint src){\n"
+            "inline float amd_unpack3_emu(uint src){\n"
             "	float dst=  (float)((src >> 24) & 0xff);\n"
             "	return dst;\n"
             "}\n"
+            "#define amd_unpack3 amd_unpack3_emu\n"
             "\n"
-            "inline float amd_unpack2(uint src){\n"
+            "inline float amd_unpack2_emu(uint src){\n"
             "	float dst=  (float)((src >> 16) & 0xff);\n"
             "	return dst;\n"
             "}\n"
+            "#define amd_unpack2 amd_unpack2_emu\n"
             "\n"
-            "inline float amd_unpack1(uint src){\n"
+            "inline float amd_unpack1_emu(uint src){\n"
             "	float dst= (float)((src >> 8) & 0xff);\n"
             "	return dst;\n"
             "}\n"
+            "#define amd_unpack1 amd_unpack1_emu\n"
             "\n"
-            "inline float amd_unpack0(uint src){\n"
+            "inline float amd_unpack0_emu(uint src){\n"
             "	float dst=  (float)((src)& 0xff);\n"
             "	return dst;\n"
             "}\n"
+            "#define amd_unpack0 amd_unpack0_emu\n"
             "\n"
-            "inline uint amd_bitalign(uint src0,uint src1, uint src2){\n"
+            "inline uint amd_bitalign_emu(uint src0,uint src1, uint src2){\n"
             "	uint dst = (uint)(as_ulong((uint2)(src1,src0)) >> (src2 & 31));\n"
             "	return dst;\n"
             "}\n"
+            "#define amd_bitalign amd_bitalign_emu\n"
             "\n"
-            "inline uint amd_bytealign(uint src0,uint src1, uint src2){\n"
+            "inline uint amd_bytealign_emu(uint src0,uint src1, uint src2){\n"
             "	uint dst = (uint)(as_ulong((uint2)(src1,src0)) >> (src2 & 31) * 8 );\n"
             "	return dst;\n"
             "}\n"
+            "#define amd_bytealign amd_bytealign_emu\n"
             "\n"
-            "inline uint amd_lerp(uint src0, uint src1, uint src2) {\n"
+            "inline uint amd_lerp_emu(uint src0, uint src1, uint src2) {\n"
             "	uint dst = (((((src0 >>  0) & 0xff) + ((src1 >>  0) & 0xff) + ((src2 >>  0) & 1)) >> 1) <<  0) + \n"
             "			   (((((src0 >>  8) & 0xff) + ((src1 >>  8) & 0xff) + ((src2 >>  8) & 1)) >> 1) <<  8) + \n"
             "			   (((((src0 >> 16) & 0xff) + ((src1 >> 16) & 0xff) + ((src2 >> 16) & 1)) >> 1) << 16) + \n"
             "			   (((((src0 >> 24) & 0xff) + ((src1 >> 24) & 0xff) + ((src2 >> 24) & 1)) >> 1) << 24); \n"
             "	return dst;"
             "}\n"
+            "#define amd_lerp amd_lerp_emu\n"
             "\n"
-            "inline uint amd_sad(uint src0, uint src1, uint src2){ \n"
+            "inline uint amd_sad_emu(uint src0, uint src1, uint src2){ \n"
             "	uint dst = src2 + \n"
             "			   abs(((src0 >>  0) & 0xff) - ((src1 >>  0) & 0xff)) + \n"
             "			   abs(((src0 >>  8) & 0xff) - ((src1 >>  8) & 0xff)) + \n"
@@ -1474,8 +1495,9 @@ static void agoEmulateAmdMediaOpsInOpenCL(std::string& code)
             "			   abs(((src0 >> 24) & 0xff) - ((src1 >> 24) & 0xff));  \n"
             "	return dst; \n"
             "}\n"
+            "#define amd_sad amd_sad_emu\n"
             "\n"
-            "inline uint amd_sadhi(uint src0, uint src1, uint src2){ \n"
+            "inline uint amd_sadhi_emu(uint src0, uint src1, uint src2){ \n"
             "	uint dst = src2 + \n"
             "			   (abs(((src0 >>  0) & 0xff) - ((src1 >>  0) & 0xff)) << 16) + \n"
             "			   (abs(((src0 >>  8) & 0xff) - ((src1 >>  8) & 0xff)) << 16) + \n"
@@ -1483,8 +1505,9 @@ static void agoEmulateAmdMediaOpsInOpenCL(std::string& code)
             "			   (abs(((src0 >> 24) & 0xff) - ((src1 >> 24) & 0xff)) << 16);  \n"
             "	return dst; \n"
             "}\n"
+            "#define amd_sadhi amd_sadhi_emu\n"
             "\n"
-            "inline uint amd_sad4(uint4 src0, uint4 src1, uint src2) { \n"
+            "inline uint amd_sad4_emu(uint4 src0, uint4 src1, uint src2) { \n"
             "	uint dst = src2 + \n"
             "			   abs(((src0.s0 >>  0) & 0xff) - ((src1.s0 >>  0) & 0xff)) + \n"
             "              abs(((src0.s0 >>  8) & 0xff) - ((src1.s0 >>  8) & 0xff)) + \n"
@@ -1504,11 +1527,12 @@ static void agoEmulateAmdMediaOpsInOpenCL(std::string& code)
             "              abs(((src0.s3 >> 24) & 0xff) - ((src1.s3 >> 24) & 0xff));  \n"
             "	return dst;	\n"
             "}\n"
+            "#define amd_sad4 amd_sad4_emu\n"
             "\n"
             );
 
         std::string clmediaops2code = OPENCL_FORMAT(
-            "inline uint amd_msad(uint src0, uint src1, uint src2){ \n"
+            "inline uint amd_msad_emu(uint src0, uint src1, uint src2){ \n"
             "	uchar4 src0u8 = as_uchar4(src0); \n"
             "	uchar4 src1u8 = as_uchar4(src1); \n"
             "	uint dst = src2 + \n"
@@ -1518,8 +1542,9 @@ static void agoEmulateAmdMediaOpsInOpenCL(std::string& code)
             "			   ((src1u8.s3 == 0) ? 0 : abs(src0u8.s3 - src1u8.s3));  \n"
             "	return dst; \n"
             "}\n"
+            "#define amd_msad amd_msad_emu\n"
             "\n"
-            "inline ulong amd_qsad(ulong src0, uint src1, ulong src2) { \n"
+            "inline ulong amd_qsad_emu(ulong src0, uint src1, ulong src2) { \n"
             "	uchar8 src0u8 = as_uchar8(src0); \n"
             "	ushort4 src2u16 = as_ushort4(src2); \n"
             "	ushort4 dstu16; \n"
@@ -1530,8 +1555,9 @@ static void agoEmulateAmdMediaOpsInOpenCL(std::string& code)
             "	ulong dst = as_ulong(dstu16); \n"
             "	return dst; \n"
             "}\n"
+            "#define amd_qsad amd_qsad_emu\n"
             "\n"
-            "inline ulong amd_mqsad(ulong src0, uint src1, ulong src2) { \n"
+            "inline ulong amd_mqsad_emu(ulong src0, uint src1, ulong src2) { \n"
             "	uchar8 src0u8 = as_uchar8(src0); \n"
             "	ushort4 src2u16 = as_ushort4(src2); \n"
             "   ushort4 dstu16; \n"
@@ -1542,8 +1568,9 @@ static void agoEmulateAmdMediaOpsInOpenCL(std::string& code)
             "   ulong dst = as_ulong(dstu16); \n"
             "	return dst; \n"
             "}\n"
+            "#define amd_mqsad amd_mqsad_emu\n"
             "\n"
-            "inline uint amd_sadw(uint src0, uint src1, uint src2) { \n"
+            "inline uint amd_sadw_emu(uint src0, uint src1, uint src2) { \n"
             "	  ushort2 src0u16 = as_ushort2(src0); \n"
             "     ushort2 src1u16 = as_ushort2(src1); \n"
             "     uint dst = src2 + \n"
@@ -1551,13 +1578,15 @@ static void agoEmulateAmdMediaOpsInOpenCL(std::string& code)
             "                abs(src0u16.s1 - src1u16.s1); \n"
             "	  return dst; \n"
             "}\n"
+            "#define amd_sadw amd_sadw_emu\n"
             "\n"
-            "inline uint amd_sadd(uint src0, uint src1, uint src2) { \n"
+            "inline uint amd_sadd_emu(uint src0, uint src1, uint src2) { \n"
             "	   uint dst = src2 +  abs(src0 - src1); \n"
             "	   return dst; \n"
             "}\n"
+            "#define amd_sadd amd_sadd_emu\n"
             "\n"
-            "inline uint amd_bfe(uint src0, uint src1, uint src2) { \n"
+            "inline uint amd_bfe_emu(uint src0, uint src1, uint src2) { \n"
             "   uint dst;"
             "	uint offset = src1 & 31;\n"
             "	uint width  = src2 & 31;\n"
@@ -1569,26 +1598,31 @@ static void agoEmulateAmdMediaOpsInOpenCL(std::string& code)
             "       dst = src0 >> offset;\n"
             "   return dst;\n"
             "}\n"
+            "#define amd_bfe amd_bfe_emu\n"
             "\n"
-            "inline uint amd_bfm(uint src0 , uint src1){ \n"
+            "inline uint amd_bfm_emu(uint src0 , uint src1){ \n"
             "	uint dst = ((1 << (src0 & 0x1f)) - 1) << (src1 & 0x1f); \n"
             "	return dst; \n"
             "}\n"
+            "#define amd_bfm amd_bfm_emu\n"
             "\n"
-            "inline uint amd_min3(uint src0, uint src1, uint src2) { \n"
+            "inline uint amd_min3_emu(uint src0, uint src1, uint src2) { \n"
             "	uint dst = min(src0, min(src1,src2));\n"
             "   return dst;\n "
             "}\n"
+            "#define amd_min3 amd_min3_emu\n"
             "\n"
-            "inline uint amd_max3(uint src0, uint src1, uint src2) { \n"
+            "inline uint amd_max3_emu(uint src0, uint src1, uint src2) { \n"
             "	uint dst = max(src0, max(src1,src2)); \n"
             "	return dst; \n"
             "}\n"
+            "#define amd_max3 amd_max3_emu\n"
             "\n"
-            "inline uint amd_median3(uint src0, uint src1, uint src2){ \n"
+            "inline uint amd_median3_emu(uint src0, uint src1, uint src2){ \n"
             "	uint dst = max(min(src0,src1), min(max(src0,src1),src2)); \n"
             "	return dst; \n"
             "}\n"
+            "#define amd_median3 amd_median3_emu\n"
             "\n"
         );
         replaceString(code, "#pragma OPENCL EXTENSION cl_amd_media_ops : enable", clmediaopscode);
@@ -1714,38 +1748,39 @@ int agoGpuOclSuperNodeFinalize(AgoGraph * graph, AgoSuperNode * supernode)
         "void load_U8x8(U8x8 * r, uint x, uint y, __global uchar * p, uint stride)\n"
         "{\n"
         "  p += y*stride + x;\n"
-        "  *r = *((__global U8x8 *) p);\n"
+        "  // Assume p is sizeof(uint) aligned.\n"
+        "  *r = vload2(0, (__global uint *)p);\n"
         "}\n"
         "\n"
         "void load_S16x8(S16x8 * r, uint x, uint y, __global uchar * p, uint stride)\n"
         "{\n"
         "  p += y*stride + x + x;\n"
-        "  *r = *((__global S16x8 *) p);\n"
+        "  *r = vload4(0, (__global int *)p);\n"
         "}\n"
         "\n"
         "void load_U16x8(U16x8 * r, uint x, uint y, __global uchar * p, uint stride)\n"
         "{\n"
         "  p += y*stride + x + x;\n"
-        "  *r = *((__global U16x8 *) p);\n"
+        "  *r = vload4(0, (__global uint *)p);\n"
         "}\n"
         "\n"
         "void load_U24x8(U24x8 * r, uint x, uint y, __global uchar * p, uint stride)\n"
         "{\n"
         "  p += y*stride + x * 3;\n"
-        "  (*r).s0123 = *((__global uint4 *)(p + 0));\n"
-        "  (*r).s45 = *((__global uint2 *)(p + 16));\n"
+        "  (*r).s0123 = vload4(0, (__global uint *)p);\n"
+        "  (*r).s45 = vload2(0, (__global uint *)(p + 16));\n"
         "}\n"
         "\n"
         "void load_U32x8(U32x8 * r, uint x, uint y, __global uchar * p, uint stride)\n"
         "{\n"
         "  p += y*stride + (x << 2);\n"
-        "  *r = *((__global U32x8 *) p);\n"
+        "  *r = vload8(0, (__global uint *)p);\n"
         "}\n"
         "\n"
         "void load_F32x8(F32x8 * r, uint x, uint y, __global uchar * p, uint stride)\n"
         "{\n"
         "  p += y*stride + (x << 2);\n"
-        "  *r = *((__global F32x8 *) p);\n"
+        "  *r = vload8(0, (__global float *)p);\n"
         "}\n"
         "\n"
         "void store_U1x8(U1x8 r, uint x, uint y, __global uchar * p, uint stride)\n"
@@ -1757,38 +1792,38 @@ int agoGpuOclSuperNodeFinalize(AgoGraph * graph, AgoSuperNode * supernode)
         "void store_U8x8(U8x8 r, uint x, uint y, __global uchar * p, uint stride)\n"
         "{\n"
         "  p += y*stride + x;\n"
-        "  *((__global U8x8 *)p) = r;\n"
+        "  vstore2(r, 0, (__global uint *)p);\n"
         "}\n"
         "\n"
         "void store_S16x8(S16x8 r, uint x, uint y, __global uchar * p, uint stride)\n"
         "{\n"
         "  p += y*stride + x + x;\n"
-        "  *((__global S16x8 *)p) = r;\n"
+        "  vstore4(r, 0, (__global int *)p);\n"
         "}\n"
         "\n"
         "void store_U16x8(U16x8 r, uint x, uint y, __global uchar * p, uint stride)\n"
         "{\n"
         "  p += y*stride + x + x;\n"
-        "  *((__global U16x8 *)p) = r;\n"
+        "  vstore4(r, 0, (__global uint *)p);\n"
         "}\n"
         "\n"
         "void store_U24x8(U24x8 r, uint x, uint y, __global uchar * p, uint stride)\n"
         "{\n"
         "  p += y*stride + x * 3;\n"
-        "  *((__global uint4 *)(p + 0)) = r.s0123;\n"
-        "  *((__global uint2 *)(p + 16)) = r.s45;\n"
+        "  vstore4(r.s0123, 0, (__global uint *)p);\n"
+        "  vstore2(r.s45, 0, (__global uint *)(p + 16));\n"
         "}\n"
         "\n"
         "void store_U32x8(U32x8 r, uint x, uint y, __global uchar * p, uint stride)\n"
         "{\n"
         "  p += y*stride + (x << 2);\n"
-        "  *((__global U32x8 *)p) = r;\n"
+        "  vstore8(r, 0, (__global uint *)p);\n"
         "}\n"
         "\n"
         "void store_F32x8(F32x8 r, uint x, uint y, __global uchar * p, uint stride)\n"
         "{\n"
         "  p += y*stride + (x << 2);\n"
-        "  *((__global F32x8 *)p) = r;\n"
+        "  vstore8(r, 0, (__global float *)p);\n"
         "}\n"
         "\n"
         "void Convert_U8_U1 (U8x8 * p0, U1x8 p1)\n"
@@ -1836,7 +1871,7 @@ int agoGpuOclSuperNodeFinalize(AgoGraph * graph, AgoSuperNode * supernode)
     for (size_t index = 0; index < supernode->nodeList.size(); index++) {
         // get node and set node name
         AgoNode * node = supernode->nodeList[index];
-        sprintf(node->opencl_name, "_n7%04d6f", (int)index ^ 3123);
+        snprintf(node->opencl_name, sizeof(node->opencl_name), "_n7%04d6f", (int)index ^ 3123);
         // generate kernel function code
         int status = VX_ERROR_NOT_IMPLEMENTED;
         if (node->akernel->func) {
@@ -1852,7 +1887,7 @@ int agoGpuOclSuperNodeFinalize(AgoGraph * graph, AgoSuperNode * supernode)
             // generation function declaration
             std::string code2;
             char item[512];
-            sprintf(item, "void %s(", node->opencl_name); code2 = item;
+            snprintf(item, sizeof(item), "void %s(", node->opencl_name); code2 = item;
             for (vx_uint32 i = 0; i < node->paramCount; i++) {
                 AgoData * data = node->paramList[i];
                 if (data) {
@@ -1861,19 +1896,19 @@ int agoGpuOclSuperNodeFinalize(AgoGraph * graph, AgoSuperNode * supernode)
                     if (data->ref.type == VX_TYPE_IMAGE) {
                         if (node->akernel->argConfig[i] & AGO_KERNEL_ARG_INPUT_FLAG) {
                             code2 += "uint x, uint y";
-                            sprintf(item, ", __global uchar * p%d_buf, uint p%d_stride", (int)data_index, (int)data_index);
+                            snprintf(item, sizeof(item), ", __global uchar * p%d_buf, uint p%d_stride", (int)data_index, (int)data_index);
                             code2 += item;
-                            sprintf(item, ", uint p%d_width, uint p%d_height", (int)data_index, (int)data_index);
+                            snprintf(item, sizeof(item), ", uint p%d_width, uint p%d_height", (int)data_index, (int)data_index);
                             code2 += item;
                         }
                         else {
                             const char * reg_type = agoGpuImageFormat2RegType(data->u.img.format);
-                            sprintf(item, "%s p%d", reg_type, (int)data_index);
+                            snprintf(item, sizeof(item), "%s p%d", reg_type, (int)data_index);
                             code2 += item;
                         }
                     }
                     else if (data->ref.type == VX_TYPE_REMAP) {
-                        sprintf(item, "__global uchar * p%d_buf, uint p%d_stride", (int)data_index, (int)data_index);
+                        snprintf(item, sizeof(item), "__global uchar * p%d_buf, uint p%d_stride", (int)data_index, (int)data_index);
                         code2 += item;
                     }
                     else {
@@ -1946,7 +1981,7 @@ int agoGpuOclSuperNodeFinalize(AgoGraph * graph, AgoSuperNode * supernode)
         }
     }
     // generate code: kernel declaration
-    sprintf(item, OPENCL_FORMAT("__kernel __attribute__((reqd_work_group_size(%d, %d, 1)))\nvoid %s(uint width, uint height"), work_group_width, work_group_height, NODE_OPENCL_KERNEL_NAME);
+    snprintf(item, sizeof(item), OPENCL_FORMAT("__kernel __attribute__((reqd_work_group_size(%d, %d, 1)))\nvoid %s(uint width, uint height"), work_group_width, work_group_height, NODE_OPENCL_KERNEL_NAME);
     code += item;
 #if ENABLE_LOCAL_DEBUG_MESSAGES
     printf("===> *** supernode-%d has dataList.size()=%d\n", supernode->group, supernode->dataList.size());
@@ -1986,12 +2021,12 @@ int agoGpuOclSuperNodeFinalize(AgoGraph * graph, AgoSuperNode * supernode)
         AgoData * data = supernode->dataList[index];
         if (data->ref.type == VX_TYPE_IMAGE) {
             if (supernode->dataInfo[index].data_type_flags & DATA_OPENCL_FLAG_NEED_LOCAL) {
-                sprintf(item, "\t__local uchar p%d_lbuf[%d];\n", (int)index, supernode->dataInfo[index].local_buffer_size_in_bytes);
+                snprintf(item, sizeof(item), "\t__local uchar p%d_lbuf[%d];\n", (int)index, supernode->dataInfo[index].local_buffer_size_in_bytes);
                 code += item;
                 uses_local_memory = true;
             }
             if (supernode->dataInfo[index].data_type_flags & DATA_OPENCL_FLAG_BUFFER) {
-                sprintf(item, "\tp%d_buf += p%d_offset;\n", (int)index, (int)index);
+                snprintf(item, sizeof(item), "\tp%d_buf += p%d_offset;\n", (int)index, (int)index);
                 code += item;
             }
             if (supernode->dataInfo[index].needed_as_a_kernel_argument) { // only use objects that need read/write access
@@ -2010,7 +2045,7 @@ int agoGpuOclSuperNodeFinalize(AgoGraph * graph, AgoSuperNode * supernode)
         AgoData * data = supernode->dataList[index];
         if (data->ref.type == VX_TYPE_IMAGE) {
             const char * reg_type = agoGpuImageFormat2RegType(data->u.img.format);
-            sprintf(item, "\t\t%sx8 p%d;\n", reg_type, (int)index);
+            snprintf(item, sizeof(item), "\t\t%sx8 p%d;\n", reg_type, (int)index);
             code += item;
             if (supernode->dataInfo[index].needed_as_a_kernel_argument) { // only use objects that need read/write access
                 if (supernode->dataInfo[index].argument_usage[VX_OUTPUT]) {
@@ -2030,7 +2065,7 @@ int agoGpuOclSuperNodeFinalize(AgoGraph * graph, AgoSuperNode * supernode)
                 size_t data_index = std::find(supernode->dataList.begin(), supernode->dataList.end(), data) - supernode->dataList.begin();
                 if ((supernode->dataInfo[data_index].data_type_flags & NODE_OPENCL_TYPE_REG2REG) && (supernode->dataInfo[data_index].data_type_flags & DATA_OPENCL_FLAG_NEED_LOAD_R2R)) {
                     const char * reg_type = agoGpuImageFormat2RegType(data->u.img.format);
-                    sprintf(item, "\t\tload_%sx8(&p%d, x, y, p%d_buf, p%d_stride);\n", reg_type, (int)data_index, (int)data_index, (int)data_index);
+                    snprintf(item, sizeof(item), "\t\tload_%sx8(&p%d, x, y, p%d_buf, p%d_stride);\n", reg_type, (int)data_index, (int)data_index, (int)data_index);
                     code += item;
                     // mark that load has been issued
                     supernode->dataInfo[data_index].data_type_flags &= ~DATA_OPENCL_FLAG_NEED_LOAD_R2R;
@@ -2038,7 +2073,7 @@ int agoGpuOclSuperNodeFinalize(AgoGraph * graph, AgoSuperNode * supernode)
             }
         }
         // generate computation
-        sprintf(item, "\t\t%s(", node->opencl_name); code += item;
+        snprintf(item, sizeof(item), "\t\t%s(", node->opencl_name); code += item;
         for (vx_uint32 i = 0; i < node->paramCount; i++) {
             AgoData * data = node->paramList[i];
             if (data) {
@@ -2050,28 +2085,28 @@ int agoGpuOclSuperNodeFinalize(AgoGraph * graph, AgoSuperNode * supernode)
                     {
                         code += ", x, y";
                         if (node->opencl_local_buffer_usage_mask & (1 << i)) {
-                            sprintf(item, ", p%d_lbuf", (int)data_index);
+                            snprintf(item, sizeof(item), ", p%d_lbuf", (int)data_index);
                             code += item;
                         }
-                        sprintf(item, ", p%d_buf, p%d_stride", (int)data_index, (int)data_index);
+                        snprintf(item, sizeof(item), ", p%d_buf, p%d_stride", (int)data_index, (int)data_index);
                         code += item;
                         if (supernode->dataInfo[data_index].data_type_flags & NODE_OPENCL_TYPE_NEED_IMGSIZE) {
-                            sprintf(item, ", p%d_width, p%d_height", (int)data_index, (int)data_index);
+                            snprintf(item, sizeof(item), ", p%d_width, p%d_height", (int)data_index, (int)data_index);
                             code += item;
                         }
                         // mark that load has been issued
                         supernode->dataInfo[data_index].data_type_flags &= ~DATA_OPENCL_FLAG_NEED_LOAD_M2R;
                     }
                     else if (data->ref.type == VX_TYPE_REMAP) {
-                        sprintf(item, ", p%d_buf, p%d_stride", (int)data_index, (int)data_index);
+                        snprintf(item, sizeof(item), ", p%d_buf, p%d_stride", (int)data_index, (int)data_index);
                         code += item;
                     }
-                    else if (data->ref.type == VX_TYPE_LUT && data->u.lut.type == VX_TYPE_INT16) {
-                        sprintf(item, ", p%d_buf, p%d_count, p%d_offset", (int)data_index, (int)data_index, (int)data_index);
+                    else if (data->ref.type == VX_TYPE_LUT) {
+                        snprintf(item, sizeof(item), ", p%d_buf, p%d_count, p%d_offset", (int)data_index, (int)data_index, (int)data_index);
                         code += item;
                     }			
                     else {
-                        sprintf(item, "%s%sp%d", i ? ", " : "", (node->akernel->argConfig[i] & AGO_KERNEL_ARG_OUTPUT_FLAG) ? "&" : "", (int)data_index);
+                        snprintf(item, sizeof(item), "%s%sp%d", i ? ", " : "", (node->akernel->argConfig[i] & AGO_KERNEL_ARG_OUTPUT_FLAG) ? "&" : "", (int)data_index);
                         code += item;
                     }
                 }
@@ -2093,7 +2128,7 @@ int agoGpuOclSuperNodeFinalize(AgoGraph * graph, AgoSuperNode * supernode)
                 (supernode->dataInfo[index].argument_usage[VX_OUTPUT] || supernode->dataInfo[index].argument_usage[VX_BIDIRECTIONAL]))
             { // only use objects that need write access
                 const char * reg_type = agoGpuImageFormat2RegType(data->u.img.format);
-                sprintf(item, "\t\tstore_%sx8(p%d, x, y, p%d_buf, p%d_stride);\n", reg_type, (int)index, (int)index, (int)index);
+                snprintf(item, sizeof(item), "\t\tstore_%sx8(p%d, x, y, p%d_buf, p%d_stride);\n", reg_type, (int)index, (int)index, (int)index);
                 code += item;
             }
         }
@@ -2111,7 +2146,7 @@ int agoGpuOclSuperNodeFinalize(AgoGraph * graph, AgoSuperNode * supernode)
     char textBuffer[1024];
     if (agoGetEnvironmentVariable("AGO_DUMP_GPU", textBuffer, sizeof(textBuffer))) {
         char fileName[2048];
-        sprintf(fileName, "%s-%d.cl", textBuffer, supernode->group);
+        snprintf(fileName, sizeof(fileName), "%s-%d.cl", textBuffer, supernode->group);
         FILE * fp = fopen(fileName, "w");
         if (!fp) agoAddLogEntry(NULL, VX_FAILURE, "ERROR: unable to create: %s\n", fileName);
         else {
@@ -2237,7 +2272,7 @@ int agoGpuOclSuperNodeWait(AgoGraph * graph, AgoSuperNode * supernode)
                 if (need_access) { // only use image objects that need write access
                     if (need_write_access) {
                         auto dataToSync = data->u.img.isROI ? data->u.img.roiMasterImage : data;
-                        char fileName[128]; sprintf(fileName, "output_%%04d_%dx%d.yuv", dataToSync->u.img.width, dataToSync->u.img.height);
+                        char fileName[128]; snprintf(fileName, sizeof(fileName), "output_%%04d_%dx%d.yuv", dataToSync->u.img.width, dataToSync->u.img.height);
                         cl_command_queue opencl_cmdq = graph->opencl_cmdq ? graph->opencl_cmdq : graph->ref.context->opencl_cmdq;
                         clDumpBuffer(fileName, opencl_cmdq, dataToSync);
                         //printf("Press ENTER to continue... ");  char line[256]; gets(line);
@@ -2262,7 +2297,7 @@ int agoGpuOclSingleNodeFinalize(AgoGraph * graph, AgoNode * node)
     char textBuffer[1024];
     if (agoGetEnvironmentVariable("AGO_DUMP_GPU", textBuffer, sizeof(textBuffer))) {
         char fileName[2048]; static int counter = 0;
-        sprintf(fileName, "%s-0.%04d.cl", textBuffer, counter++);
+        snprintf(fileName, sizeof(fileName), "%s-0.%04d.cl", textBuffer, counter++);
         FILE * fp = fopen(fileName, "w");
         if (!fp) agoAddLogEntry(NULL, VX_FAILURE, "ERROR: unable to create: %s\n", fileName);
         else {
@@ -2428,7 +2463,7 @@ int agoGpuOclSingleNodeWait(AgoGraph * graph, AgoNode * node)
             else if (node->paramList[index]->ref.type == VX_TYPE_IMAGE) {
                 if (need_write_access) {
                     auto dataToSync = node->paramList[index]->u.img.isROI ? node->paramList[index]->u.img.roiMasterImage : node->paramList[index];
-                    char fileName[128]; sprintf(fileName, "input_%%04d_%dx%d.yuv", dataToSync->u.img.width, dataToSync->u.img.height);
+                    char fileName[128]; snprintf(fileName, sizeof(fileName), "input_%%04d_%dx%d.yuv", dataToSync->u.img.width, dataToSync->u.img.height);
                     cl_command_queue opencl_cmdq = graph->opencl_cmdq ? graph->opencl_cmdq : graph->ref.context->opencl_cmdq;
                     clDumpBuffer(fileName, opencl_cmdq, node->paramList[index]);
                     //printf("Press ENTER to continue... ");  char line[256]; gets(line);
@@ -2437,7 +2472,7 @@ int agoGpuOclSingleNodeWait(AgoGraph * graph, AgoNode * node)
             else if (node->paramList[index]->ref.type == VX_TYPE_TENSOR) {
                 if (need_write_access) {
                     auto dataToSync = node->paramList[index]->u.tensor.roiMaster ? node->paramList[index]->u.tensor.roiMaster : node->paramList[index];
-                    char fileName[128]; sprintf(fileName, "input_%%04d_tensor.raw");
+                    char fileName[128]; snprintf(fileName, sizeof(fileName), "input_%%04d_tensor.raw");
                     cl_command_queue opencl_cmdq = graph->opencl_cmdq ? graph->opencl_cmdq : graph->ref.context->opencl_cmdq;
                     clDumpBuffer(fileName, opencl_cmdq, node->paramList[index]);
                     //printf("Press ENTER to continue... ");  char line[256]; gets(line);

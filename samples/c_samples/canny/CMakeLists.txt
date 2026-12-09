@@ -2,7 +2,7 @@
 #
 # MIT License
 #
-# Copyright (c) 2018 - 2022 Advanced Micro Devices, Inc.
+# Copyright (c) 2018 - 2024 Advanced Micro Devices, Inc.
 #
 # Permission is hereby granted, free of charge, to any person obtaining a copy
 # of this software and associated documentation files (the "Software"), to deal
@@ -24,14 +24,25 @@
 #
 ################################################################################
 
-cmake_minimum_required (VERSION 3.0)
+cmake_minimum_required(VERSION 3.10)
+
+# Set AMD Clang as default compiler
+set(CMAKE_CXX_STANDARD 17)
+set(CMAKE_CXX_STANDARD_REQUIRED On)
+set(CMAKE_CXX_EXTENSIONS ON)
+if(NOT DEFINED CMAKE_CXX_COMPILER AND EXISTS "${ROCM_PATH}/lib/llvm/bin/amdclang++")
+    set(CMAKE_C_COMPILER ${ROCM_PATH}/lib/llvm/bin/amdclang)
+    set(CMAKE_CXX_COMPILER ${ROCM_PATH}/lib/llvm/bin/amdclang++)
+endif()
+
 project (cannyDetect)
-set (CMAKE_CXX_STANDARD 11)
+
+set(ROCM_PATH /opt/rocm CACHE PATH "Deafult ROCm Installation Path")
 list(APPEND CMAKE_MODULE_PATH ${PROJECT_SOURCE_DIR}/cmake)
 find_package(OpenCL REQUIRED)
 find_package(OpenCV REQUIRED)
-include_directories (/opt/rocm/mivisionx/include)
-link_directories    (/opt/rocm/mivisionx/lib)
+include_directories (${ROCM_PATH}/include/mivisionx)
+link_directories    (${ROCM_PATH}/lib)
 add_executable(cannyDetect canny.cpp)
 target_link_libraries(${PROJECT_NAME} openvx ${OpenCV_LIBRARIES})
 

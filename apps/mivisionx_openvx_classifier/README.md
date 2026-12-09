@@ -4,11 +4,11 @@ This application runs know CNN image classifiers on live or pre-recorded video s
 
 ## MIVisionX Image Classification Control
 
-<p align="center"><img width="100%" src="../../docs/images/mivisionx_openvx_classifier_imageClassification.png" /></p>
+<p align="center"><img width="100%" src="https://raw.githubusercontent.com/ROCm/MIVisionX/master/docs/data/mivisionx_openvx_classifier_imageClassification.png" /></p>
 
 ## MIVisionX Image Classification
 
-<p align="center"><img width="100%" src="../../docs/images/mivisionx_openvx_classifier_classifier.png" /></p>
+<p align="center"><img width="100%" src="https://raw.githubusercontent.com/ROCm/MIVisionX/master/docs/data/mivisionx_openvx_classifier_classifier.png" /></p>
 
 ## Usage
 
@@ -17,12 +17,12 @@ This application runs know CNN image classifiers on live or pre-recorded video s
 * Ubuntu `16.04` / `18.04` or CentOS `7.5` / `7.6`
 * [ROCm supported hardware](https://rocm.github.io/ROCmInstall.html#hardware-support)
 * [ROCm](https://github.com/RadeonOpenCompute/ROCm#installing-from-amd-rocm-repositories)
-* Build & Install [MIVisionX](https://github.com/GPUOpen-ProfessionalCompute-Libraries/MIVisionX#linux-1)
+* Build & Install [MIVisionX](https://github.com/ROCm/MIVisionX#linux-1)
 
 ### Build
 
 ``` 
-git clone https://github.com/GPUOpen-ProfessionalCompute-Libraries/MIVisionX.git
+git clone https://github.com/ROCm/MIVisionX.git
 cd MIVisionX/apps/mivisionx_openvx_classifier
 mkdir build
 cd build
@@ -62,32 +62,32 @@ Usage: ./classifier	--label <label text> [required]
 
 Here is the sample download [link](https://github.com/SnailTyan/caffe-model-zoo) that contains all the prototxt: 
 
-2. Use [MIVisionX Model Compiler](https://github.com/GPUOpen-ProfessionalCompute-Libraries/MIVisionX/tree/master/model_compiler#neural-net-model-compiler--optimizer) to extract weights.bin from the pre-trained caffe models
+2. Use [MIVisionX Model Compiler](https://github.com/ROCm/MIVisionX/tree/master/model_compiler#neural-net-model-compiler--optimizer) to extract weights.bin from the pre-trained caffe models
 
-**Note:** MIVisionX installs all the model compiler scripts in `/opt/rocm/mivisionx/model_compiler/python/` folder
+**Note:** MIVisionX installs all the model compiler scripts in `/opt/rocm/libexec/mivisionx/model_compiler/python/` folder
 
   + Convert the pre-trained caffemodel into AMD NNIR model:
 
   ``` 
-  % python /opt/rocm/mivisionx/model_compiler/python/caffe_to_nnir.py <net.caffeModel> <nnirOutputFolder> --input-dims <n,c,h,w> [--verbose <0|1>]
+  % python /opt/rocm/libexec/mivisionx/model_compiler/python/caffe_to_nnir.py <net.caffeModel> <nnirOutputFolder> --input-dims <n,c,h,w> [--verbose <0|1>]
   ```
 
   Sample:
 
     ``` 
-    % python /opt/rocm/mivisionx/model_compiler/python/caffe_to_nnir.py VGG_ILSVRC_16_layers.caffemodel VGG16_NNIR --input-dims 1,3,224,224
+    % python /opt/rocm/libexec/mivisionx/model_compiler/python/caffe_to_nnir.py VGG_ILSVRC_16_layers.caffemodel VGG16_NNIR --input-dims 1,3,224,224
     ```
 
   + Convert an AMD NNIR model into OpenVX C code:
 
   ``` 
-  % python /opt/rocm/mivisionx/model_compiler/python/nnir_to_openvx.py <nnirModelFolder> <nnirModelOutputFolder>
+  % python /opt/rocm/libexec/mivisionx/model_compiler/python/nnir_to_openvx.py <nnirModelFolder> <nnirModelOutputFolder>
   ```
 
   Sample:
 
     ``` 
-    % python /opt/rocm/mivisionx/model_compiler/python/nnir_to_openvx.py VGG16_NNIR VGG16_OpenVX
+    % python /opt/rocm/libexec/mivisionx/model_compiler/python/nnir_to_openvx.py VGG16_NNIR VGG16_OpenVX
     ```
 
   **Note:** The weights.bin file will be generated inside the OpenVX folder and you can use that as an input for this project.
@@ -112,7 +112,7 @@ Run classification on the live camera feed with this option.
 
 * **Step 1:** Install all the Prerequisites
 
- **Note:** MIVisionX installs all the model compiler scripts in `/opt/rocm/mivisionx/model_compiler/python/` folder
+ **Note:** MIVisionX installs all the model compiler scripts in `/opt/rocm/libexec/mivisionx/model_compiler/python/` folder
 
 * **Step 2:** Download pre-trained VGG 16 caffe model - [VGG_ILSVRC_16_layers.caffemodel](http://www.robots.ox.ac.uk/~vgg/software/very_deep/caffe/VGG_ILSVRC_16_layers.caffemodel)
 
@@ -121,13 +121,13 @@ Run classification on the live camera feed with this option.
  + Convert .caffemodel to NNIR
 
 ``` 
- % python /opt/rocm/mivisionx/model_compiler/python/caffe_to_nnir.py VGG_ILSVRC_16_layers.caffemodel VGG16_NNIR --input-dims 1,3,224,224
+ % python /opt/rocm/libexec/mivisionx/model_compiler/python/caffe_to_nnir.py VGG_ILSVRC_16_layers.caffemodel VGG16_NNIR --input-dims 1,3,224,224
 ```
 
  + Convert NNIR to OpenVX
 
 ``` 
- % python /opt/rocm/mivisionx/model_compiler/python/nnir_to_openvx.py VGG16_NNIR VGG16_OpenVX
+ % python /opt/rocm/libexec/mivisionx/model_compiler/python/nnir_to_openvx.py VGG16_NNIR VGG16_OpenVX
 ```
 
  **Note:** Use weights.bin generated in VGG16_OpenVX folder to run the classifier on live video

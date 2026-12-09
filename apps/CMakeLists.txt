@@ -1,4 +1,4 @@
-# Copyright (c) 2015 - 2022 Advanced Micro Devices, Inc. All rights reserved.
+# Copyright (c) 2015 - 2024 Advanced Micro Devices, Inc. All rights reserved.
 #
 # Permission is hereby granted, free of charge, to any person obtaining a copy
 # of this software and associated documentation files (the "Software"), to deal
@@ -18,43 +18,27 @@
 # OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
 # THE SOFTWARE.
 
-cmake_minimum_required (VERSION 3.0)
-project(applications)
+cmake_minimum_required(VERSION 3.10)
+project(mivisionx_applications)
 
-list(APPEND CMAKE_MODULE_PATH ${PROJECT_SOURCE_DIR}/../amd_openvx/cmake)
+set(ROCM_PATH /opt/rocm CACHE PATH "Default ROCm Installation Path")
+#Added Default libdir
+set(CMAKE_INSTALL_LIBDIR "lib" CACHE STRING "Library install directory")
+include(GNUInstallDirs)
 
-if(GPU_SUPPORT)
-    find_package(OpenCV QUIET)
-    find_package(miopen     PATHS ${ROCM_PATH} QUIET)
-
-    if("${BACKEND}" STREQUAL "OPENCL")
-        find_package(miopengemm PATHS ${ROCM_PATH} QUIET)
-        find_package(OpenCL QUIET)
-        if (OpenCL_FOUND)
-            set(BUILD_OPENCL True)
-            message("-- ${Blue}BACKEND set to OPENCL${ColourReset}")
-        else()
-            set(BUILD_OPENCL false)
-        endif()
-    else()
-        SET(BUILD_OPENCL false)
-        message("-- ${Blue}BACKEND set to HIP${ColourReset}")
-    endif()
+if(EXISTS ${ROCM_PATH}/${CMAKE_INSTALL_LIBDIR}/libopenvx.so)
+    message("-- MIVisionX Applications -- OpenVX Found, adding CV Apps")
+    add_subdirectory(bubble_pop)
+    add_subdirectory(optical_flow)
 else()
-        message("-- ${Cyan}GPU Support turned OFF by user option -D GPU_SUPPORT=OFF ${ColourReset}")
+    message(FATAL_ERROR "MIVisionX Not Installed - ${ROCM_PATH}/${CMAKE_INSTALL_LIBDIR}/libopenvx.so missing")
 endif()
 
-if(NEURAL_NET)
-    if(OpenCL_FOUND AND BUILD_OPENCL AND miopengemm_FOUND AND miopen_FOUND)
-        if(OpenCV_FOUND)
-            add_subdirectory (cloud_inference/server_app)
-            message("-- ${Green}Cloud Inference -- cloud_inference application added${ColourReset}")
-        else()
-            message("-- ${Red}WARNING: OpenCV Not Found -- cloud_inference application excluded${ColourReset}")
-        endif()
-    else()
-        message("-- ${Red}WARNING: OpenCL/MIOpenGEMM/MIOpen Not Found -- cloud_inference application excluded${ColourReset}")
-    endif()
+if(EXISTS ${ROCM_PATH}/${CMAKE_INSTALL_LIBDIR}/libvx_nn.so)
+    message("-- MIVisionX Applications -- OpenVX NN Extension Found, adding ML Apps")
+    add_subdirectory(cloud_inference/server_app)
+    add_subdirectory(dg_test)
+    add_subdirectory(mivisionx_openvx_classifier)
 else()
-    message("-- ${Cyan}Neural Net Modules turned OFF by user option -D NEURAL_NET=OFF ${ColourReset}")
+    message("-- MIVisionX Applications -- OpenVX NN Extension Not Found at ${ROCM_PATH}/${CMAKE_INSTALL_LIBDIR}")
 endif()

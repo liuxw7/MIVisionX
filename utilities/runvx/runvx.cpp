@@ -1,5 +1,5 @@
 /* 
-Copyright (c) 2015 - 2022 Advanced Micro Devices, Inc. All rights reserved.
+Copyright (c) 2015 - 2024 Advanced Micro Devices, Inc. All rights reserved.
  
 Permission is hereby granted, free of charge, to any person obtaining a copy
 of this software and associated documentation files (the "Software"), to deal
@@ -60,9 +60,10 @@ void show_usage(const char * program, bool detail)
 	printf("  -root:<directory>\n");
 	printf("      Replace ~ in filenames with <directory> in the command-line and\n");
 	printf("      GDF file. The default value of '~' is current working directory.\n");
-	printf("  -frames:[<start>:]<end>|eof|live\n");
+	printf("  -frames:[<start>:]<end>|eof|loop|live\n");
 	printf("      Run the graph/node for specified frames or until eof or just as live.\n");
 	printf("      Use live to indicate that input is live until aborted by user.\n");
+	printf("      Use <number of frames>:loop to indicate that input should be looped the amount of times stated with number of frames.\n");
 	printf("  -affinity:CPU|GPU[<device-index>]\n");
 	printf("      Set context affinity to CPU or GPU.\n");
 	printf("  -dump-profile\n");
@@ -136,9 +137,9 @@ int main(int argc, char * argv[])
 						framesEofRequested = true;
 						spos += 3;
 					}
-					else if (!_strnicmp(&argv[arg][spos], "ignore-eof", 10)) {
+					else if (!_strnicmp(&argv[arg][spos], "loop", 4)) {
 						framesEofRequested = false;
-						spos += 10;
+						spos += 4;
 					}
 					else {
 						int k = sscanf(&argv[arg][spos], "%d:%d", &frameStart, &frameEnd);
@@ -242,9 +243,9 @@ int main(int argc, char * argv[])
 			arg++;
 			size_t size = strlen("node") + 1 + strlen(argv[arg]) + paramCount*6 + 1;
 			fullText = new char[size];
-			sprintf(fullText, "node %s", argv[arg]);
+			snprintf(fullText, size, "node %s", argv[arg]);
 			for (int i = 0, j = 0; i < paramCount; i++)
-				sprintf(fullText + strlen(fullText), " $%d", j++ + 1);
+				snprintf(fullText + strlen(fullText), (size - strlen(fullText)), " $%d", j++ + 1);
 		}
 		else if (!_stricmp(argv[arg], "shell")) {
 			// nothing to do
@@ -279,7 +280,7 @@ int main(int argc, char * argv[])
 
 			size_t size = strlen("include") + 1 + strlen(fileName) + 1;
 			fullText = new char[size];
-			sprintf(fullText, "include %s", fileName);
+			snprintf(fullText, size, "include %s", fileName);
 		}
 
 		if (fullText) {

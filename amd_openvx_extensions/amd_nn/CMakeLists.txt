@@ -1,4 +1,4 @@
-# Copyright (c) 2017 - 2022 Advanced Micro Devices, Inc. All rights reserved.
+# Copyright (c) 2017 - 2024 Advanced Micro Devices, Inc. All rights reserved.
 # 
 # Permission is hereby granted, free of charge, to any person obtaining a copy
 # of this software and associated documentation files (the "Software"), to deal
@@ -18,14 +18,23 @@
 # OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
 # THE SOFTWARE.
 
-cmake_minimum_required(VERSION 3.0)
-project(amd_nn)
+cmake_minimum_required(VERSION 3.10)
 
-list(APPEND CMAKE_MODULE_PATH ${PROJECT_SOURCE_DIR}/../../amd_openvx/cmake)
-set(CMAKE_CXX_STANDARD 11)
+# Set AMD Clang as default compiler
+set(CMAKE_CXX_STANDARD 17)
+set(CMAKE_CXX_STANDARD_REQUIRED On)
+set(CMAKE_CXX_EXTENSIONS ON)
+if(NOT DEFINED CMAKE_CXX_COMPILER AND EXISTS "${ROCM_PATH}/lib/llvm/bin/amdclang++")
+    set(CMAKE_C_COMPILER ${ROCM_PATH}/lib/llvm/bin/amdclang)
+    set(CMAKE_CXX_COMPILER ${ROCM_PATH}/lib/llvm/bin/amdclang++)
+endif()
+set(VERSION "1.3.1")
+
+project(amd_nn VERSION ${VERSION} LANGUAGES CXX)
+
+list(APPEND CMAKE_MODULE_PATH ${CMAKE_CURRENT_SOURCE_DIR}/../../cmake)
 
 find_package(miopen     PATHS ${ROCM_PATH} REQUIRED)
-find_package(Protobuf QUIET)
 
 if(GPU_SUPPORT AND "${BACKEND}" STREQUAL "OPENCL")
     find_package(miopengemm PATHS ${ROCM_PATH} REQUIRED)
@@ -33,27 +42,11 @@ if(GPU_SUPPORT AND "${BACKEND}" STREQUAL "OPENCL")
     list(APPEND PACKAGE_DEPENDS PACKAGE OpenCL)
 elseif(GPU_SUPPORT AND "${BACKEND}" STREQUAL "HIP")
     set(OpenCL_FOUND FALSE)
-    if(NOT DEFINED ENV{HSA_PATH})
-        SET(HSA_PATH ${ROCM_PATH}/hsa)
-    else()
-        SET(HSA_PATH $ENV{HSA_PATH})
-    endif()
-    find_package(HIP QUIET REQUIRED)
+    list(APPEND CMAKE_PREFIX_PATH ${ROCM_PATH} ${ROCM_PATH}/hip)
+    find_package(HIP REQUIRED)
     find_package(rocblas PATHS ${ROCM_PATH} REQUIRED)
-    if(HIP_COMPILER STREQUAL clang)
-        set(HIP_LIBRARY amdhip64)
-    else()
-        message(FATAL_ERROR "Unsupported HIP compiler")
-    endif()
     list(APPEND PACKAGE_DEPENDS PACKAGE HIP)
 endif()
-
-if(Protobuf_FOUND)
-    add_subdirectory(../../utilities/inference_generator ${CMAKE_CURRENT_BINARY_DIR}/bin)
-    message("-- ${Green}Inference Generator -- utilities/inference_generator module added${ColourReset}")
-else(Protobuf_FOUND)
-    message("-- ${Red}WARNING: Protobuf Not Found -- utilities/inference_generator module excluded${ColourReset}")
-endif(Protobuf_FOUND)
 
 include_directories(../../amd_openvx/openvx/include
                     ${OpenCL_INCLUDE_DIRS}
@@ -120,27 +113,43 @@ elseif (GPU_SUPPORT AND "${BACKEND}" STREQUAL "HIP" AND HIP_FOUND)
     set(ENABLE_OPENCL 0)
     set(ENABLE_HIP 1)
     add_definitions(-DENABLE_OPENCL=${ENABLE_OPENCL} -DENABLE_HIP=${ENABLE_HIP} -D__HIP_PLATFORM_AMD__)
-    include_directories(${HIP_PATH}/include  ${HSA_PATH}/include)
+    include_directories(${ROCM_PATH}/include)
     link_directories(${HIP_PATH}/lib)
     add_subdirectory(nn_hip)
     add_library(vx_nn SHARED ${SOURCES} $<TARGET_OBJECTS:nn_hip>)
     set_target_properties(openvx PROPERTIES LINKER_LANGUAGE CXX)
     set_target_properties(openvx PROPERTIES POSITION_INDEPENDENT_CODE ON)
-    target_link_libraries(vx_nn openvx MIOpen roc::rocblas ${HIP_LIBRARY})
+    target_link_libraries(vx_nn openvx MIOpen roc::rocblas hip::host)
 else()
     message("-- ${Red}WARNING: OpenCL/HIP Not Found -- amd_nn module excluded${ColourReset}")
 endif()
+set_target_properties(vx_nn PROPERTIES VERSION ${PROJECT_VERSION} SOVERSION ${PROJECT_VERSION_MAJOR})
 
-
-install(TARGETS vx_nn DESTINATION lib)
-install(FILES include/vx_amd_nn.h DESTINATION include)
-install(DIRECTORY ../../model_compiler DESTINATION .)
-install(DIRECTORY ../../toolkit DESTINATION .)
-install(DIRECTORY ../../apps DESTINATION .)
+# install MIVisionX libs -- {ROCM_PATH}/lib
+install(TARGETS vx_nn LIBRARY DESTINATION ${CMAKE_INSTALL_LIBDIR} COMPONENT runtime NAMELINK_SKIP)
+install(TARGETS vx_nn LIBRARY DESTINATION ${CMAKE_INSTALL_LIBDIR} COMPONENT dev NAMELINK_ONLY)
+install(TARGETS vx_nn LIBRARY DESTINATION ${CMAKE_INSTALL_LIBDIR} COMPONENT asan)
+# install MIVisionX include files -- {ROCM_PATH}/include/mivisionx/
+install(FILES include/vx_amd_nn.h DESTINATION ${CMAKE_INSTALL_INCLUDEDIR}/mivisionx COMPONENT dev)
+# install MIVisionX scripts -- {ROCM_PATH}/libexec/mivisionx/
+install(DIRECTORY ${CMAKE_SOURCE_DIR}/model_compiler DESTINATION ${CMAKE_INSTALL_LIBEXECDIR}/mivisionx COMPONENT dev)
+install(DIRECTORY ${CMAKE_SOURCE_DIR}/toolkit DESTINATION ${CMAKE_INSTALL_LIBEXECDIR}/mivisionx COMPONENT dev)
+# install MIVisionX apps & samples -- {ROCM_PATH}/share/mivisionx/
+install(DIRECTORY ${CMAKE_SOURCE_DIR}/apps/cloud_inference DESTINATION ${CMAKE_INSTALL_DATADIR}/mivisionx/apps COMPONENT dev)
+install(DIRECTORY ${CMAKE_SOURCE_DIR}/apps/dg_test DESTINATION ${CMAKE_INSTALL_DATADIR}/mivisionx/apps COMPONENT dev)
+install(DIRECTORY ${CMAKE_SOURCE_DIR}/apps/mivisionx_inference_analyzer DESTINATION ${CMAKE_INSTALL_DATADIR}/mivisionx/apps COMPONENT dev)
+install(DIRECTORY ${CMAKE_SOURCE_DIR}/apps/mivisionx_openvx_classifier DESTINATION ${CMAKE_INSTALL_DATADIR}/mivisionx/apps COMPONENT dev)
+install(DIRECTORY ${CMAKE_SOURCE_DIR}/samples/mv_objdetect DESTINATION ${CMAKE_INSTALL_DATADIR}/mivisionx/samples COMPONENT dev)
+install(DIRECTORY ${CMAKE_SOURCE_DIR}/samples/model_compiler_samples DESTINATION ${CMAKE_INSTALL_DATADIR}/mivisionx/samples COMPONENT dev)
+# install MIVisionX tests -- {ROCM_PATH}/share/mivisionx/test
+install(DIRECTORY ${CMAKE_SOURCE_DIR}/tests/neural_network_tests DESTINATION ${CMAKE_INSTALL_DATADIR}/mivisionx/test COMPONENT test)
 
 if("${CMAKE_CXX_COMPILER_ID}" STREQUAL "MSVC")
     set(CMAKE_CXX_FLAGS_RELEASE "${CMAKE_CXX_FLAGS_RELEASE} /MD")
     set(CMAKE_CXX_FLAGS_DEBUG "${CMAKE_CXX_FLAGS_DEBUG} /MDd")
 else()
-    set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -msse4.2 -std=c++11")
+    # -msse4.2 -- Support MMX, SSE, SSE2, SSE3, SSSE3, SSE4.1 and SSE4.2 built-in functions and code generation.
+    set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -msse4.2")
 endif()
+
+message("-- ${White}amd_nn -- CMAKE_CXX_FLAGS:${CMAKE_CXX_FLAGS}${ColourReset}")

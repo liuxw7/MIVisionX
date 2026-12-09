@@ -1,5 +1,5 @@
 /*
-Copyright (c) 2017 - 2022 Advanced Micro Devices, Inc. All rights reserved.
+Copyright (c) 2017 - 2024 Advanced Micro Devices, Inc. All rights reserved.
 
 Permission is hereby granted, free of charge, to any person obtaining a copy
 of this software and associated documentation files (the "Software"), to deal
@@ -113,8 +113,14 @@ static vx_status VX_CALLBACK initializeReshapeLayer(vx_node node, const vx_refer
     ERROR_CHECK_STATUS(vxQueryTensor((vx_tensor)parameters[0], VX_TENSOR_DATA_TYPE, &type, sizeof(type)));
     // check if the input and output tensors are aliased
     data->aliased = vxIsTensorAliased((vx_tensor)parameters[0], 0, (vx_tensor)parameters[1]);
-    data->memsizeInBytes = dims[0]*dims[1]*dims[2]*dims[3]*sizeof(type);
+#if defined(AMD_FP16_SUPPORT)
+    vx_size dataTypeSize = (type == VX_TYPE_FLOAT32) ? sizeof(vx_float32) : sizeof(vx_float16);
+#else
+    // TBD: Add vx_float16 support for all nodes using uint16
+    vx_size dataTypeSize = (type == VX_TYPE_FLOAT32) ? sizeof(vx_float32) : sizeof(vx_uint16);
+#endif
 
+    data->memsizeInBytes = dims[0]*dims[1]*dims[2]*dims[3]* dataTypeSize;
     ERROR_CHECK_STATUS(vxSetNodeAttribute(node, VX_NODE_LOCAL_DATA_PTR, &data, sizeof(data)));
     return VX_SUCCESS;
 }

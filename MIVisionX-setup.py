@@ -1,4 +1,4 @@
-# Copyright (c) 2018 - 2022 Advanced Micro Devices, Inc. All rights reserved.
+# Copyright (c) 2018 - 2024 Advanced Micro Devices, Inc. All rights reserved.
 #
 # Permission is hereby granted, free of charge, to any person obtaining a copy
 # of this software and associated documentation files (the "Software"), to deal
@@ -22,96 +22,139 @@ import os
 import sys
 import argparse
 import platform
+import traceback
 if sys.version_info[0] < 3:
     import commands
 else:
     import subprocess
 
-__author__ = "Kiriti Nagesh Gowda"
-__copyright__ = "Copyright 2018 - 2022, AMD ROCm MIVisionX"
-__license__ = "MIT"
-__version__ = "2.1.0"
-__maintainer__ = "Kiriti Nagesh Gowda"
+libraryName = "MIVisionX"
+
+__copyright__ = f"Copyright(c) 2018 - 2025, AMD ROCm {libraryName}"
+__version__ = "4.0.0"
 __email__ = "mivisionx.support@amd.com"
 __status__ = "Shipping"
+
+# ANSI Escape codes for info messages
+TEXT_WARNING = "\033[93m\033[1m"
+TEXT_ERROR = "\033[91m\033[1m"
+TEXT_INFO = "\033[1m"
+TEXT_DEFAULT = "\033[0m"
+
+def info(msg):
+    print(f"{TEXT_INFO}INFO:{TEXT_DEFAULT} {msg}")
+
+def warn(msg):
+    print(f"{TEXT_WARNING}WARNING:{TEXT_DEFAULT} {msg}")
+
+def error(msg):
+    print(f"{TEXT_ERROR}ERROR:{TEXT_DEFAULT} {msg}")
+
+# error check for calls
+def ERROR_CHECK(waitval):
+    if(waitval != 0): # return code and signal flags
+        error('ERROR_CHECK failed with status:'+str(waitval))
+        traceback.print_stack()
+        status = ((waitval >> 8) | waitval) & 255 # combine exit code and wait flags into single non-zero byte
+        exit(status)
+
+def install_packages(linuxFlag, linuxSystemInstall, linuxSystemInstall_check, package_list):
+    cmd_str = 'sudo ' + linuxFlag + ' ' + linuxSystemInstall + \
+        ' ' + linuxSystemInstall_check+' install '
+    for i in range(len(package_list)):
+        cmd_str += package_list[i] + " "
+    ERROR_CHECK(os.system(cmd_str))
 
 # Arguments
 parser = argparse.ArgumentParser()
 parser.add_argument('--directory', 	type=str, default='~/mivisionx-deps',
                     help='Setup home directory - optional (default:~/)')
-parser.add_argument('--opencv',    	type=str, default='4.5.5',
-                    help='OpenCV Version - optional (default:4.5.5)')
-parser.add_argument('--miopen',    	type=str, default='2.14.0',
-                    help='MIOpen Version - optional (default:2.14.0)')
-parser.add_argument('--miopengemm',	type=str, default='1.1.5',
-                    help='MIOpenGEMM Version - optional (default:1.1.5)')
-parser.add_argument('--protobuf',  	type=str, default='3.12.0',
-                    help='ProtoBuf Version - optional (default:3.12.0)')
-parser.add_argument('--rpp',   		type=str, default='0.92',
-                    help='RPP Version - optional (default:0.92)')
-parser.add_argument('--ffmpeg',    	type=str, default='no',
-                    help='FFMPEG V4.0.4 Installation - optional (default:no) [options:yes/no]')
-parser.add_argument('--neural_net',	type=str, default='yes',
-                    help='MIVisionX Neural Net Dependency Install - optional (default:yes) [options:yes/no]')
-parser.add_argument('--rocal',	 	type=str, default='yes',
-                    help='MIVisionX rocAL Dependency Install - optional (default:yes) [options:yes/no]')
-parser.add_argument('--reinstall', 	type=str, default='no',
-                    help='Remove previous setup and reinstall - optional (default:no) [options:yes/no]')
-parser.add_argument('--backend', 	type=str, default='HIP',
-                    help='MIVisionX Dependency Backend - optional (default:HIP) [options:OCL/HIP]')
 parser.add_argument('--rocm_path', 	type=str, default='/opt/rocm',
                     help='ROCm Installation Path - optional (default:/opt/rocm) - ROCm Installation Required')
+parser.add_argument('--opencv',    	type=str, default='4.6.0',
+                    help='OpenCV Version - optional (default for non Ubuntu OS:4.6.0)')
+parser.add_argument('--neural_net',	type=str, default='ON',
+                    help='MIVisionX Neural Net Dependency Install - optional (default:ON) [options:ON/OFF]')
+parser.add_argument('--inference',	type=str, default='ON',
+                    help='MIVisionX Neural Net Inference Dependency Install - optional (default:ON) [options:ON/OFF]')
+parser.add_argument('--developer', 	type=str, default='OFF',
+                    help='Setup Developer Options - optional (default:OFF) [options:ON/OFF]')
+parser.add_argument('--reinstall', 	type=str, default='OFF',
+                    help='Remove previous setup and reinstall - optional (default:OFF) [options:ON/OFF]')
+parser.add_argument('--backend', 	type=str, default='HIP',
+                    help='MIVisionX Dependency Backend - optional (default:HIP) [options:HIP/CPU/OCL]')
 args = parser.parse_args()
 
 setupDir = args.directory
 opencvVersion = args.opencv
-MIOpenVersion = args.miopen
-MIOpenGEMMVersion = args.miopengemm
-ProtoBufVersion = args.protobuf
-rppVersion = args.rpp
-ffmpegInstall = args.ffmpeg
-neuralNetInstall = args.neural_net
-raliInstall = args.rocal
-reinstall = args.reinstall
-backend = args.backend
+neuralNetInstall = args.neural_net.upper()
+inferenceInstall = args.inference.upper()
+developerInstall = args.developer.upper()
+reinstall = args.reinstall.upper()
+backend = args.backend.upper()
 ROCM_PATH = args.rocm_path
 
-if ffmpegInstall not in ('no', 'yes'):
-    print(
-        "ERROR: FFMPEG Install Option Not Supported - [Supported Options: no or yes]")
-    exit()
-if neuralNetInstall not in ('no', 'yes'):
-    print(
-        "ERROR: Neural Net Install Option Not Supported - [Supported Options: no or yes]")
-    exit()
-if raliInstall not in ('no', 'yes'):
-    print(
-        "ERROR: Neural Net Install Option Not Supported - [Supported Options: no or yes]")
-    exit()
-if reinstall not in ('no', 'yes'):
-    print(
-        "ERROR: Re-Install Option Not Supported - [Supported Options: no or yes]")
-    exit()
-if backend not in ('OCL', 'HIP'):
-    print(
-        "ERROR: Backend Option Not Supported - [Supported Options: OCL or HIP]")
-    exit()
+# check inputs
+if neuralNetInstall not in ('OFF', 'ON'):
+    error(
+        "ERROR: Neural Net Install Option Not Supported - [Supported Options: OFF or ON]\n")
+    parser.print_help()
+    exit(-1)
+if inferenceInstall not in ('OFF', 'ON'):
+    error(
+        "ERROR: Inference Install Option Not Supported - [Supported Options: OFF or ON]\n")
+    parser.print_help()
+    exit(-1)
+if developerInstall not in ('OFF', 'ON'):
+    error(
+        "ERROR: Developer Option Not Supported - [Supported Options: OFF or ON]\n")
+    exit(-1)
+if reinstall not in ('OFF', 'ON'):
+    error(
+        "ERROR: Re-Install Option Not Supported - [Supported Options: OFF or ON]\n")
+    parser.print_help()
+    exit(-1)
+if backend not in ('OCL', 'HIP', 'CPU'):
+    error(
+        "ERROR: Backend Option Not Supported - [Supported Options: CPU or OCL or HIP]\n")
+    parser.print_help()
+    exit(-1)
+
+# override default path if env path set 
+if "ROCM_PATH" in os.environ:
+    ROCM_PATH = os.environ.get('ROCM_PATH')
+info("ROCm PATH set to -- "+ROCM_PATH+"\n")
+
 
 # check ROCm installation
-if os.path.exists(ROCM_PATH):
-    print("ROCm Installation Found -- "+ROCM_PATH+"\n")
+if os.path.exists(ROCM_PATH) and backend != 'CPU':
+    info("ROCm Installation Found -- "+ROCM_PATH+"\n")
     os.system('echo ROCm Info -- && '+ROCM_PATH+'/bin/rocminfo')
 else:
-    print("WARNING: ROCm Not Found at -- "+ROCM_PATH+"\n")
-    print(
-        "WARNING: Set ROCm Path with --rocm_path option for full installation [Default:/opt/rocm]\n")
-    print("WARNING: Only OpenCV will be installed\n")
-    ffmpegInstall = 'no'
-    neuralNetInstall = 'no'
-    raliInstall = 'no'
+    if backend != 'CPU':
+        warn("\nWARNING: ROCm Not Found at -- "+ROCM_PATH+"\n")
+        warn(
+            "WARNING: If ROCm installed, set ROCm Path with \"--rocm_path\" option for full installation [Default:/opt/rocm]\n")
+        warn("WARNING: Limited dependencies will be installed\n")
+        backend = 'CPU'
+    else:
+        info("STATUS: CPU Backend Install\n")
+    neuralNetInstall = 'OFF'
+    inferenceInstall = 'OFF'
 
-# get platfrom info
-platfromInfo = platform.platform()
+# Setup Directory for Deps
+if setupDir == '~/mivisionx-deps':
+    setupDir_deps = setupDir
+else:
+    setupDir_deps = setupDir+'/mivisionx-deps'
+modelCompilerDeps = os.path.expanduser('~/.mivisionx-model-compiler-deps')
+
+# setup directory path
+deps_dir = os.path.expanduser(setupDir_deps)
+deps_dir = os.path.abspath(deps_dir)
+
+# get platform info
+platformInfo = platform.platform()
 
 # sudo requirement check
 sudoLocation = ''
@@ -125,412 +168,316 @@ else:
     if sudoLocation != '/usr/bin/sudo':
         status, userName = subprocess.getstatusoutput("whoami")
 
-# Setup Directory for Deps
-if setupDir == '~/mivisionx-deps':
-    setupDir_deps = setupDir
-else:
-    setupDir_deps = setupDir+'/mivisionx-deps'
-
-# setup directory path
-deps_dir = os.path.expanduser(setupDir_deps)
-deps_dir = os.path.abspath(deps_dir)
+# check os version
+os_info_data = 'NOT Supported'
+if os.path.exists('/etc/os-release'):
+    with open('/etc/os-release', 'r') as os_file:
+        os_info_data = os_file.read().replace('\n', ' ')
+        os_info_data = os_info_data.replace('"', '')
 
 # setup for Linux
 linuxSystemInstall = ''
 linuxCMake = 'cmake'
 linuxSystemInstall_check = ''
 linuxFlag = ''
-if "centos" in platfromInfo or "redhat" in platfromInfo:
+sudoValidate = 'sudo -v'
+osUpdate = ''
+if "centos" in os_info_data or "redhat" in os_info_data or "Oracle" in os_info_data:
     linuxSystemInstall = 'yum -y'
     linuxSystemInstall_check = '--nogpgcheck'
-    if "centos-7" in platfromInfo or "redhat-7" in platfromInfo:
-        linuxCMake = 'cmake3'
-        os.system(linuxSystemInstall+' install cmake3')
-elif "Ubuntu" in platfromInfo or os.path.exists('/usr/bin/apt-get'):
+    osUpdate = 'makecache'
+    if "VERSION_ID=8" in os_info_data:
+        platformInfo = platformInfo+'-centos-8-based'
+    elif "VERSION_ID=9" in os_info_data:
+        platformInfo = platformInfo+'-centos-9-based'
+    else:
+        platformInfo = platformInfo+'-centos-undefined-version'
+elif "Ubuntu" in os_info_data:
     linuxSystemInstall = 'apt-get -y'
     linuxSystemInstall_check = '--allow-unauthenticated'
+    osUpdate = 'update'
     linuxFlag = '-S'
-    if not "Ubuntu" in platfromInfo:
-        platfromInfo = platfromInfo+'-Ubuntu'
-elif os.path.exists('/usr/bin/zypper'):
+    if "VERSION_ID=22" in os_info_data:
+        platformInfo = platformInfo+'-ubuntu-22'
+    elif "VERSION_ID=24" in os_info_data:
+        platformInfo = platformInfo+'-ubuntu-24'
+    else:
+        platformInfo = platformInfo+'-ubuntu-undefined-version'
+elif "SLES" in os_info_data:
     linuxSystemInstall = 'zypper -n'
     linuxSystemInstall_check = '--no-gpg-checks'
-    platfromInfo = platfromInfo+'-SLES'
+    osUpdate = 'refresh'
+    platformInfo = platformInfo+'-sles'
+elif "Mariner" in os_info_data:
+    linuxSystemInstall = 'tdnf -y'
+    linuxSystemInstall_check = '--nogpgcheck'
+    platformInfo = platformInfo+'-mariner'
+    osUpdate = 'makecache'
 else:
-    print("\nMIVisionX Setup on "+platfromInfo+" is unsupported\n")
-    print("\nMIVisionX Setup Supported on: Ubuntu 18/20; CentOS 7/8; RedHat 7/8; & SLES 15-SP2\n")
-    exit()
+    error("MIVisionX Setup on "+platformInfo+" is unsupported\n")
+    error("MIVisionX Setup Supported on: Ubuntu 22/24, RedHat 8/9, & SLES 15\n")
+    exit(-1)
 
 # MIVisionX Setup
-print("\nMIVisionX Setup on: "+platfromInfo+"\n")
+info(f"{libraryName} Setup on: "+platformInfo)
+info(f"{libraryName} Dependencies Installation with MIVisionX-setup.py V-"+__version__)
 
 if userName == 'root':
-    os.system(linuxSystemInstall+' update')
-    os.system(linuxSystemInstall+' install sudo')
+    ERROR_CHECK(os.system(linuxSystemInstall+' '+osUpdate))
+    ERROR_CHECK(os.system(linuxSystemInstall+' install sudo'))
 
 # Delete previous install
-if os.path.exists(deps_dir) and reinstall == 'yes':
-    os.system('sudo -v')
-    os.system('sudo rm -rf '+deps_dir)
-    print("\nMIVisionX Setup: Removing Previous Install -- "+deps_dir+"\n")
+if reinstall == 'ON':
+    ERROR_CHECK(os.system(sudoValidate))
+    if os.path.exists(deps_dir):
+        ERROR_CHECK(os.system('sudo rm -rf '+deps_dir))
+        info("MIVisionX Setup: Removing Previous Install -- "+deps_dir+"\n")
+    if os.path.exists(modelCompilerDeps):
+        ERROR_CHECK(os.system('sudo rm -rf '+modelCompilerDeps))
+        info("MIVisionX Setup: Removing Previous Inference Install -- "+modelCompilerDeps+"\n")
 
-# Re-Install
+# common packages
+coreCommonPackages = [
+    'cmake',
+    'wget',
+    'unzip',
+    'pkg-config',
+    'inxi'
+]
+
+neuralNetDebianPackages = [
+    'half',
+    'rocblas-dev',
+    'miopen-hip-dev',
+    'migraphx-dev'
+]
+
+inferenceDebianPackages = [
+    'python3-dev',
+    'python3-pip'
+]
+
+neuralNetRPMPackages = [
+    'half',
+    'rocblas-devel',
+    'miopen-hip-devel',
+    'migraphx-devel'
+]
+
+inferenceRPMPackages = [
+    'python3-devel',
+    'python3-pip'
+]
+
+# pip3 versions
+pipNumpyVersion = "numpy~=1.23.0"
+pipProtoVersion= "protobuf~=3.12.4"
+pipONNXVersion = "onnx~=1.12.0"
+pipFutureVersion = "future~=1.0.0"
+pipPytzVersion = "pytz~=2022.1"
+pipGoogleVersion = "google~=3.0.0"
+pipNNEFVersion = "nnef~=1.0.7"
+
+# Debian pip3 packages
+if "ubuntu-24" in platformInfo:
+    pipNumpyVersion = "numpy~=2.0.0"
+    pipONNXVersion = "onnx~=1.16.0"
+    pipProtoVersion= "protobuf~=3.20.2"
+
+pip3InferencePackagesDebian = [
+    str(pipFutureVersion),
+    str(pipPytzVersion),
+    str(pipGoogleVersion),
+    str(pipNumpyVersion),
+    str(pipProtoVersion),
+    str(pipONNXVersion),
+    str(pipNNEFVersion)
+]
+
+# RPM pip3 packages
+pipONNXversion = "onnx~=1.11.0"
+if "centos-8" in platformInfo:
+    pipNumpyVersion = "numpy==1.19.5"
+    pipNNEFVersion = "numpy==1.19.5" # TBD: NO NNEF Package for RHEL 8
+if "sles" in platformInfo:
+    pipNumpyVersion = "numpy==1.19.5"
+    pipProtoVersion= "protobuf==3.19.5"
+    pipNNEFVersion = "numpy==1.19.5" # TBD: NO NNEF Package for SLES
+
+pip3InferencePackagesRPM = [
+    str(pipFutureVersion),
+    str(pipPytzVersion),
+    str(pipGoogleVersion),
+    str(pipNumpyVersion),
+    str(pipProtoVersion),
+    str(pipONNXVersion),
+    str(pipNNEFVersion)
+]
+
+rppDebianPackages = [
+    'rpp',
+    'rpp-dev'
+]
+
+rppRPMPackages = [
+    'rpp',
+    'rpp-devel'
+]
+
+rocdecodeDebianPackages = [
+    'rocdecode',
+    'rocdecode-dev'
+]
+
+rocdecodeRPMPackages = [
+    'rocdecode',
+    'rocdecode-devel'
+]
+
+openclDebianPackages = [
+    'ocl-icd-opencl-dev'
+]
+
+openclRPMPackages = [
+    'ocl-icd-devel'
+]
+
+opencvDebianPackages = [
+    'libopencv-dev'
+]
+
+opencvRPMPackages = [
+    'gtk2-devel',
+    'libjpeg-devel',
+    'libpng-devel',
+    'libtiff-devel',
+    'libavc1394'
+]
+
+# update
+ERROR_CHECK(os.system('sudo '+linuxFlag+' '+linuxSystemInstall +' '+linuxSystemInstall_check+' '+osUpdate))
+
+ERROR_CHECK(os.system(sudoValidate))
+# common packages
+install_packages(linuxFlag, linuxSystemInstall, linuxSystemInstall_check, coreCommonPackages)
+# HIP Backend support
+if backend == 'HIP':
+    # neural net packages
+    if neuralNetInstall == 'ON':
+        if "ubuntu" in platformInfo:
+            install_packages(linuxFlag, linuxSystemInstall, linuxSystemInstall_check, neuralNetDebianPackages)
+        else:
+            install_packages(linuxFlag, linuxSystemInstall, linuxSystemInstall_check, neuralNetRPMPackages)
+        # inference
+        if inferenceInstall == 'ON':
+            if "ubuntu" in platformInfo:
+                install_packages(linuxFlag, linuxSystemInstall, linuxSystemInstall_check, inferenceDebianPackages)
+                for i in range(len(pip3InferencePackagesDebian)):
+                    ERROR_CHECK(os.system('pip3 install '+ pip3InferencePackagesDebian[i]))
+            else:
+                install_packages(linuxFlag, linuxSystemInstall, linuxSystemInstall_check, inferenceRPMPackages)
+                for i in range(len(pip3InferencePackagesRPM)):
+                    ERROR_CHECK(os.system('pip3 install '+ pip3InferencePackagesRPM[i]))
+    # RPP, rocDecode
+    if "ubuntu" in platformInfo:
+        install_packages(linuxFlag, linuxSystemInstall, linuxSystemInstall_check, rppDebianPackages)
+        install_packages(linuxFlag, linuxSystemInstall, linuxSystemInstall_check, rocdecodeDebianPackages)
+    else:
+        install_packages(linuxFlag, linuxSystemInstall, linuxSystemInstall_check, rppRPMPackages)
+        
+    if(("mariner" not in platformInfo) and ("ubuntu" not in platformInfo)):
+        install_packages(linuxFlag, linuxSystemInstall, linuxSystemInstall_check, rocdecodeRPMPackages)
+
+# Install OpenCL ICD Loader
+if backend == 'OCL':
+    if "ubuntu" in platformInfo:
+        install_packages(linuxFlag, linuxSystemInstall, linuxSystemInstall_check, openclDebianPackages)
+    else:
+        install_packages(linuxFlag, linuxSystemInstall, linuxSystemInstall_check, openclRPMPackages)
+
+# OpenCV
+if "ubuntu" in platformInfo:
+    install_packages(linuxFlag, linuxSystemInstall, linuxSystemInstall_check, opencvDebianPackages)
+
 if os.path.exists(deps_dir):
-    print("\nMIVisionX Setup: Re-Installing Libraries from -- "+deps_dir+"\n")
-    # opencv
-    if os.path.exists(deps_dir+'/build/OpenCV'):
-        os.system('sudo -v')
-        os.system('(cd '+deps_dir+'/build/OpenCV; sudo ' +
-                  linuxFlag+' make install -j8)')
-
-    if neuralNetInstall == 'yes':
-        # rocm-cmake
-        if os.path.exists(deps_dir+'/build/rocm-cmake'):
-            os.system('sudo -v')
-            os.system('(cd '+deps_dir+'/build/rocm-cmake; sudo ' +
-                      linuxFlag+' make install -j8)')
-        # MIOpenGEMM
-        if os.path.exists(deps_dir+'/build/MIOpenGEMM'):
-            os.system('sudo -v')
-            os.system('(cd '+deps_dir+'/build/MIOpenGEMM; sudo ' +
-                      linuxFlag+' make install -j8)')
-        # MIOpen
-        if os.path.exists(deps_dir+'/build/MIOpen*'):
-            os.system('sudo -v')
-            os.system('(cd '+deps_dir+'/build/MIOpen*; sudo ' +
-                      linuxFlag+' make install -j8)')
-
-    if raliInstall == 'yes' or neuralNetInstall == 'yes':
-        # ProtoBuf
-        if os.path.exists(deps_dir+'/protobuf-'+ProtoBufVersion):
-            os.system('sudo -v')
-            os.system('(cd '+deps_dir+'/protobuf-'+ProtoBufVersion +
-                      '; sudo '+linuxFlag+' make install -j8)')
-
-    if raliInstall == 'yes':
-        # RPP
-        if os.path.exists(deps_dir+'/rpp/build-'+backend):
-            os.system('sudo -v')
-            os.system('(cd '+deps_dir+'/rpp/build-'+backend+'; sudo ' +
-                      linuxFlag+' make install -j8)')
-
-    if ffmpegInstall == 'yes':
-        # FFMPEG
-        if os.path.exists(deps_dir+'/FFmpeg-n4.0.4'):
-            os.system('sudo -v')
-            os.system('(cd '+deps_dir+'/FFmpeg-n4.0.4; sudo ' +
-                      linuxFlag+' make install -j8)')
-
-    print("\nMIVisionX Dependencies Re-Installed with MIVisionX-setup.py V-"+__version__+"\n")
-    exit()
+    info("MIVisionX Setup: Re-Installing Libraries from -- "+deps_dir+"\n")
 # Clean Install
 else:
-    print("\nMIVisionX Dependencies Installation with MIVisionX-setup.py V-"+__version__+"\n")
-    os.system('mkdir '+deps_dir)
-    # Create Build folder
-    os.system('(cd '+deps_dir+'; mkdir build )')
-    # install pre-reqs
-    os.system('sudo -v')
-    os.system('sudo '+linuxFlag+' '+linuxSystemInstall+' ' +
-              linuxSystemInstall_check+' install gcc cmake git wget unzip pkg-config inxi')
+    info("MIVisionX Dependencies Clean Installation with MIVisionX-setup.py V-"+__version__+"\n")
+    ERROR_CHECK(os.system(sudoValidate))
+    # Create deps & build folder
+    ERROR_CHECK(os.system('mkdir '+deps_dir))
+    ERROR_CHECK(os.system('(cd '+deps_dir+'; mkdir build )'))
+    # Install Model Compiler Deps
+    if neuralNetInstall == 'ON' and backend == 'HIP' and inferenceInstall == 'ON':
+        if not os.path.exists(modelCompilerDeps):
+            info("STATUS: Model Compiler Deps Install - " +modelCompilerDeps+"\n")
+            os.makedirs(modelCompilerDeps)
+            if "sles" in platformInfo or "mariner" in platformInfo or "centos-8" in platformInfo:
+                ERROR_CHECK(os.system('mkdir -p '+modelCompilerDeps+'/nnef-deps'))
+                ERROR_CHECK(os.system(
+                        '(cd '+modelCompilerDeps+'/nnef-deps; git clone -b nnef-v1.0.0 https://github.com/KhronosGroup/NNEF-Tools.git)'))
+                ERROR_CHECK(os.system(
+                        '(cd '+modelCompilerDeps+'/nnef-deps/NNEF-Tools/parser/cpp; mkdir -p build && cd build; '+linuxCMake+' ..; make -j$(nproc); sudo make install)'))
+                ERROR_CHECK(os.system(
+                        '(cd '+modelCompilerDeps+'/nnef-deps/NNEF-Tools/parser/python; sudo python3 setup.py install)'))
+    else:
+        info("STATUS: MIVisionX Setup: Neural Network only supported with HIP backend and NN turned ON\n")
 
-    # Get Installation Source
-    os.system(
-        '(cd '+deps_dir+'; wget https://github.com/opencv/opencv/archive/'+opencvVersion+'.zip )')
-    os.system('(cd '+deps_dir+'; unzip '+opencvVersion+'.zip )')
-    if neuralNetInstall == 'yes':
-        os.system(
-            '(cd '+deps_dir+'; git clone -b rocm-4.2.0 https://github.com/RadeonOpenCompute/rocm-cmake.git )')
-        os.system(
-            '(cd '+deps_dir+'; wget https://github.com/ROCmSoftwarePlatform/MIOpenGEMM/archive/'+MIOpenGEMMVersion+'.zip )')
-        os.system('(cd '+deps_dir+'; unzip '+MIOpenGEMMVersion+'.zip )')
-        os.system(
-            '(cd '+deps_dir+'; wget https://github.com/ROCmSoftwarePlatform/MIOpen/archive/'+MIOpenVersion+'.zip )')
-        os.system('(cd '+deps_dir+'; unzip '+MIOpenVersion+'.zip )')
-    if raliInstall == 'yes' or neuralNetInstall == 'yes':
-        os.system(
-            '(cd '+deps_dir+'; wget https://github.com/protocolbuffers/protobuf/archive/v'+ProtoBufVersion+'.zip )')
-        os.system('(cd '+deps_dir+'; unzip v'+ProtoBufVersion+'.zip )')
-    if ffmpegInstall == 'yes':
-        os.system(
-            '(cd '+deps_dir+'; wget https://github.com/FFmpeg/FFmpeg/archive/refs/tags/n4.0.4.zip && unzip n4.0.4.zip )')
-
+    # Install OpenCV -- TBD cleanup
+    ERROR_CHECK(os.system('(cd '+deps_dir+'/build; mkdir OpenCV )'))
     # Install
-    if raliInstall == 'yes' or neuralNetInstall == 'yes':
-        # package dependencies
-        os.system('sudo -v')
-        if "centos" in platfromInfo or "redhat" in platfromInfo:
-            if "centos-7" in platfromInfo or "redhat-7" in platfromInfo:
-                os.system('sudo '+linuxFlag+' '+linuxSystemInstall+' ' + linuxSystemInstall_check +
-                          ' install kernel-devel libsqlite3x-devel bzip2-devel openssl-devel python3-devel autoconf automake libtool curl make g++ unzip')
-            elif "centos-8" in platfromInfo or "redhat-8" in platfromInfo:
-                os.system('sudo '+linuxFlag+' '+linuxSystemInstall+' ' + linuxSystemInstall_check +
-                          ' install kernel-devel libsqlite3x-devel bzip2-devel openssl-devel python3-devel autoconf automake libtool curl make gcc-c++ unzip')
-        elif "Ubuntu" in platfromInfo:
-            os.system('sudo '+linuxFlag+' '+linuxSystemInstall+' ' +
-                      linuxSystemInstall_check+' install sqlite3 libsqlite3-dev libbz2-dev libssl-dev python3-dev autoconf automake libtool curl make g++ unzip')
-        elif "SLES" in platfromInfo:
-            os.system('sudo '+linuxFlag+' '+linuxSystemInstall+' ' +
-                      linuxSystemInstall_check+' install sqlite3 sqlite3-devel libbz2-devel libopenssl-devel python3-devel autoconf automake libtool curl make gcc-c++ unzip')
-        # Boost V 1.72.0 from source
-        os.system(
-            '(cd '+deps_dir+'; wget https://boostorg.jfrog.io/artifactory/main/release/1.72.0/source/boost_1_72_0.tar.bz2 )')
-        os.system('(cd '+deps_dir+'; tar xjvf boost_1_72_0.tar.bz2 )')
-        if "centos-8" in platfromInfo or "redhat-8" in platfromInfo or "SLES" in platfromInfo:
-            os.system(
-                '(cd '+deps_dir+'/boost_1_72_0/; ./bootstrap.sh --prefix=/usr/local --with-python=python36 )')
+    if "ubuntu" in platformInfo:
+        info("STATUS: MIVisionX Setup: OpenCV Package install supported for Ubuntu\n")
+    else:
+        if "centos" in platformInfo:
+            ERROR_CHECK(os.system('sudo '+linuxFlag+' '+linuxSystemInstall+' '+linuxSystemInstall_check +
+                ' groupinstall \'Development Tools\''))
+        elif "sles" in platformInfo:
+            ERROR_CHECK(os.system('sudo '+linuxFlag+' '+linuxSystemInstall+' '+linuxSystemInstall_check +
+                ' install -t pattern devel_basis'))
+
+        install_packages(linuxFlag, linuxSystemInstall, linuxSystemInstall_check, opencvRPMPackages)
+        # OpenCV 4.6.0
+        # Get Source and install
+        ERROR_CHECK(os.system(
+            '(cd '+deps_dir+'; wget https://github.com/opencv/opencv/archive/'+opencvVersion+'.zip )'))
+        ERROR_CHECK(os.system('(cd '+deps_dir+'; unzip '+opencvVersion+'.zip )'))
+        ERROR_CHECK(os.system('(cd '+deps_dir+'/build/OpenCV; '+linuxCMake +
+                        ' -D WITH_EIGEN=OFF \
+                        -D WITH_GTK=ON \
+                        -D WITH_JPEG=ON \
+                        -D BUILD_JPEG=ON \
+                        -D WITH_OPENCL=OFF \
+                        -D WITH_OPENCLAMDFFT=OFF \
+                        -D WITH_OPENCLAMDBLAS=OFF \
+                        -D WITH_VA_INTEL=OFF \
+                        -D WITH_OPENCL_SVM=OFF  \
+                        -D CMAKE_INSTALL_PREFIX=/usr/local \
+                        -D BUILD_LIST=core,features2d,highgui,imgcodecs,imgproc,photo,video,videoio  \
+                        -D CMAKE_PLATFORM_NO_VERSIONED_SONAME=ON \
+                        ../../opencv-'+opencvVersion+' )'))
+        ERROR_CHECK(os.system('(cd '+deps_dir+'/build/OpenCV; make -j$(nproc))'))
+        ERROR_CHECK(os.system(sudoValidate))
+        ERROR_CHECK(os.system('(cd '+deps_dir+'/build/OpenCV; sudo make install)'))
+        ERROR_CHECK(os.system('(cd '+deps_dir+'/build/OpenCV; sudo ldconfig)'))
+
+    if developerInstall == 'ON':
+        ERROR_CHECK(os.system(sudoValidate))
+        ERROR_CHECK(os.system('sudo '+linuxFlag+' '+linuxSystemInstall+' '+linuxSystemInstall_check +
+                ' install autoconf texinfo wget'))
+        if "ubuntu" in platformInfo:
+            ERROR_CHECK(os.system('sudo '+linuxFlag+' '+linuxSystemInstall+' '+linuxSystemInstall_check +
+                    ' install build-essential libgmp-dev'))
         else:
-            os.system(
-                '(cd '+deps_dir+'/boost_1_72_0/; ./bootstrap.sh --prefix=/usr/local --with-python=python3 )')
-        os.system(
-            '(cd '+deps_dir+'/boost_1_72_0/; ./b2 stage -j16 threading=multi link=shared cxxflags="-std=c++11" )')
-        os.system(
-            '(cd '+deps_dir+'/boost_1_72_0/; sudo ./b2 install threading=multi link=shared --with-system --with-filesystem)')
-        os.system(
-            '(cd '+deps_dir+'/boost_1_72_0/; ./b2 stage -j16 threading=multi link=static cxxflags="-std=c++11 -fpic" cflags="-fpic" )')
-        os.system(
-            '(cd '+deps_dir+'/boost_1_72_0/; sudo ./b2 install threading=multi link=static --with-system --with-filesystem)')
-        # Install half.hpp
-        os.system(
-            '(cd '+deps_dir+'; wget https://sourceforge.net/projects/half/files/half/1.12.0/half-1.12.0.zip )')
-        os.system('(cd '+deps_dir+'; unzip half-1.12.0.zip -d half-files )')
-        os.system('sudo -v')
-        os.system(
-            '(cd '+deps_dir+'; sudo cp half-files/include/half.hpp /usr/local/include/ )')
-        # Install ProtoBuf
-        os.system('(cd '+deps_dir+'/protobuf-' +
-                  ProtoBufVersion+'; ./autogen.sh )')
-        os.system('(cd '+deps_dir+'/protobuf-' +
-                  ProtoBufVersion+'; ./configure )')
-        os.system('(cd '+deps_dir+'/protobuf-'+ProtoBufVersion+'; make -j8 )')
-        os.system('(cd '+deps_dir+'/protobuf-' +
-                  ProtoBufVersion+'; make check -j8 )')
-        os.system('sudo -v')
-        os.system('(cd '+deps_dir+'/protobuf-'+ProtoBufVersion +
-                  '; sudo '+linuxFlag+' make install )')
-        os.system('sudo -v')
-        os.system('(cd '+deps_dir+'/protobuf-'+ProtoBufVersion +
-                  '; sudo '+linuxFlag+' ldconfig )')
+            ERROR_CHECK(os.system('sudo '+linuxFlag+' '+linuxSystemInstall+' '+linuxSystemInstall_check +
+                    ' install gmp-devel'))
+            ERROR_CHECK(os.system('sudo '+linuxFlag+' '+linuxSystemInstall+' '+linuxSystemInstall_check +
+                    ' groupinstall \'Development Tools\' '))
+        ERROR_CHECK(os.system(
+            '(cd '+deps_dir+'; wget https://ftp.gnu.org/gnu/gdb/gdb-12.1.tar.gz )'))
+        ERROR_CHECK(os.system('(cd '+deps_dir+'; tar -xvzf gdb-12.1.tar.gz )'))
+        ERROR_CHECK(os.system(
+            '(cd '+deps_dir+'/gdb-12.1; ./configure --with-python3; make CXXFLAGS="-static-libstdc++" -j$(nproc); sudo make install)'))
 
-    if neuralNetInstall == 'yes':
-        # Remove Previous Install - MIOpen
-        os.system('sudo -v')
-        if os.path.exists(ROCM_PATH+'/miopen'):
-            os.system('sudo rm -rf '+ROCM_PATH+'/miopen*')
-
-        if backend == 'OCL':
-            os.system('sudo '+linuxFlag+' '+linuxSystemInstall+' ' +
-                      linuxSystemInstall_check+' remove miopen-hip')
-        else:
-            os.system('sudo '+linuxFlag+' '+linuxSystemInstall+' ' +
-                      linuxSystemInstall_check+' remove miopen-opencl')
-
-        os.system(
-            '(cd '+deps_dir+'/build; mkdir rocm-cmake MIOpenGEMM MIOpen-'+backend+')')
-        # Install ROCm-CMake
-        os.system('(cd '+deps_dir+'/build/rocm-cmake; ' +
-                  linuxCMake+' ../../rocm-cmake )')
-        os.system('(cd '+deps_dir+'/build/rocm-cmake; make -j8 )')
-        os.system('(cd '+deps_dir+'/build/rocm-cmake; sudo ' +
-                  linuxFlag+' make install )')
-        if backend == 'OCL':
-            # Install MIOpenGEMM
-            os.system('(cd '+deps_dir+'/build/MIOpenGEMM; '+linuxCMake +
-                      ' ../../MIOpenGEMM-'+MIOpenGEMMVersion+' )')
-            os.system('(cd '+deps_dir+'/build/MIOpenGEMM; make -j8 )')
-            os.system('(cd '+deps_dir+'/build/MIOpenGEMM; sudo ' +
-                      linuxFlag+' make install )')
-        # Install MIOpen
-        os.system('(cd '+deps_dir+'/MIOpen-'+MIOpenVersion+'; sudo ' +
-                  linuxFlag+' '+linuxCMake+' -P install_deps.cmake --minimum )')
-        if backend == 'OCL':
-            os.system('(cd '+deps_dir+'/build/MIOpen-'+backend+'; '+linuxCMake +
-                      ' -DMIOPEN_BACKEND=OpenCL -DMIOPEN_USE_MIOPENGEMM=On ../../MIOpen-'+MIOpenVersion+' )')
-        else:
-            os.system('sudo -v')
-            os.system('sudo '+linuxFlag+' '+linuxSystemInstall +
-                      ' '+linuxSystemInstall_check+' install rocblas')
-            os.system('(cd '+deps_dir+'/build/MIOpen-'+backend+'; CXX=/opt/rocm/llvm/bin/clang++ '+linuxCMake +
-                      ' -DMIOPEN_BACKEND=HIP ../../MIOpen-'+MIOpenVersion+' )')
-        os.system('(cd '+deps_dir+'/build/MIOpen-'+backend+'; make -j8 )')
-        os.system('(cd '+deps_dir+'/build/MIOpen-'+backend+'; sudo ' +
-                  linuxFlag+' make install )')
-
-        # Install Packages for NN Apps - Apps Requirement to be installed by Developer
-        # os.system('sudo ' + linuxFlag+' '+linuxSystemInstall+' autoremove ')
-        # os.system('sudo -v')
-        # os.system('sudo '+linuxFlag+' '+linuxSystemInstall+' '+linuxSystemInstall_check+' install inxi aha build-essential')
-        # os.system('sudo -v')
-        # os.system('sudo '+linuxFlag+' '+linuxSystemInstall+' '+linuxSystemInstall_check +' install python-matplotlib python-numpy python-pil python-scipy python-skimage cython')
-        # App Requirement - Cloud Inference Client
-        # os.system('sudo -v')
-        # os.system('sudo '+linuxFlag+' '+linuxSystemInstall+' '+linuxSystemInstall_check+' install qt5-default qtcreator')
-        # Install Packages for Apps - App Dependencies to be installed by developer
-        # os.system('sudo -v')
-        # os.system('sudo '+linuxFlag+' '+linuxSystemInstall+' '+linuxSystemInstall_check+' install python-pip')
-        # os.system('sudo -v')
-        # os.system('sudo '+linuxFlag+' yes | pip install protobuf')
-        # os.system('sudo -v')
-        # os.system('sudo '+linuxFlag+' yes | pip install pytz')
-        # os.system('sudo -v')
-        # os.system('sudo '+linuxFlag+' yes | pip install numpy')
-
-    # Install OpenCV
-    os.system('(cd '+deps_dir+'/build; mkdir OpenCV )')
-    # Install pre-reqs
-    os.system('sudo -v')
-    if "Ubuntu" in platfromInfo:
-        os.system('sudo -v')
-        os.system('sudo '+linuxFlag+' '+linuxSystemInstall+' '+linuxSystemInstall_check +
-                  ' install build-essential libgtk2.0-dev libavcodec-dev libavformat-dev libswscale-dev python-dev python-numpy ')
-        os.system('sudo -v')
-        os.system('sudo '+linuxFlag+' '+linuxSystemInstall+' '+linuxSystemInstall_check +
-                  ' install libtbb2 libtbb-dev libjpeg-dev libpng-dev libtiff-dev libdc1394-22-dev unzip')
-    elif "centos" in platfromInfo or "redhat" in platfromInfo:
-        os.system('sudo -v')
-        os.system('sudo '+linuxFlag+' '+linuxSystemInstall+' '+linuxSystemInstall_check +
-                  ' groupinstall \'Development Tools\'')
-        os.system('sudo -v')
-        os.system('sudo '+linuxFlag+' '+linuxSystemInstall+' '+linuxSystemInstall_check +
-                  ' install gtk2-devel libjpeg-devel libpng-devel libtiff-devel libavc1394 wget unzip')
-    elif "SLES" in platfromInfo:
-        os.system('sudo -v')
-        os.system('sudo '+linuxFlag+' '+linuxSystemInstall+' '+linuxSystemInstall_check +
-                  ' install -t pattern devel_basis')
-        os.system('sudo '+linuxFlag+' '+linuxSystemInstall+' '+linuxSystemInstall_check +
-                  ' install gtk2-devel libjpeg-devel libpng-devel libtiff-devel libavc1394 wget unzip')
-    # OpenCV 4.5.5
-    os.system('(cd '+deps_dir+'/build/OpenCV; '+linuxCMake +
-              ' -D WITH_OPENCL=OFF -D WITH_OPENCLAMDFFT=OFF -D WITH_OPENCLAMDBLAS=OFF -D WITH_VA_INTEL=OFF -D WITH_OPENCL_SVM=OFF  -D CMAKE_INSTALL_PREFIX=/usr/local ../../opencv-'+opencvVersion+' )')
-    os.system('(cd '+deps_dir+'/build/OpenCV; make -j8 )')
-    os.system('sudo -v')
-    os.system('(cd '+deps_dir+'/build/OpenCV; sudo '+linuxFlag+' make install )')
-    os.system('sudo -v')
-    os.system('(cd '+deps_dir+'/build/OpenCV; sudo '+linuxFlag+' ldconfig )')
-
-    if raliInstall == 'yes':
-        # Install RPP
-        if "Ubuntu" in platfromInfo:
-            # Install Packages for rocAL
-            os.system('sudo -v')
-            os.system('sudo '+linuxFlag+' '+linuxSystemInstall+' ' +
-                      linuxSystemInstall_check+' install libgflags-dev libgoogle-glog-dev liblmdb-dev')
-            # Yasm/Nasm for TurboJPEG
-            os.system('sudo -v')
-            os.system('sudo '+linuxFlag+' '+linuxSystemInstall +
-                      ' '+linuxSystemInstall_check+' install nasm yasm')
-            # clang
-            os.system('sudo -v')
-            os.system('sudo '+linuxFlag+' '+linuxSystemInstall+' ' +
-                      linuxSystemInstall_check+' install clang')
-            # turbo-JPEG - https://github.com/rrawther/libjpeg-turbo.git -- 2.0.6.2
-            os.system(
-                '(cd '+deps_dir+'; git clone -b 2.0.6.2 https://github.com/rrawther/libjpeg-turbo.git )')
-            os.system('(cd '+deps_dir+'/libjpeg-turbo; mkdir build; cd build; '+linuxCMake +
-                      ' -DCMAKE_INSTALL_PREFIX=/usr -DCMAKE_BUILD_TYPE=RELEASE -DENABLE_STATIC=FALSE -DCMAKE_INSTALL_DEFAULT_LIBDIR=lib ..; make -j 4; sudo make install )')
-            # RPP
-            # Remove Previous Install - RPP
-            os.system('sudo -v')
-            if os.path.exists(ROCM_PATH+'/rpp'):
-                os.system('sudo rm -rf '+ROCM_PATH+'/rpp')
-            os.system('(cd '+deps_dir+'; git clone -b '+rppVersion+' https://github.com/GPUOpen-ProfessionalCompute-Libraries/rpp.git; cd rpp; mkdir build-'+backend+'; cd build-'+backend+'; ' +
-                      linuxCMake+' -DBACKEND='+backend+' ../; make -j4; sudo make install)')
-
-        # Turn off for CentOS - TBD: TURN ON when RPP is supported on CentOS
-        # else:
-            # Nasm
-            # os.system('(cd '+deps_dir+'; curl -O -L https://www.nasm.us/pub/nasm/releasebuilds/2.14.02/nasm-2.14.02.tar.bz2 )')
-            # os.system('(cd '+deps_dir+'; tar xjvf nasm-2.14.02.tar.bz2 )')
-            # os.system('(cd '+deps_dir+'/nasm-2.14.02; ./autogen.sh; ./configure; make -j8 )')
-            # os.system('sudo -v')
-            # os.system('(cd '+deps_dir+'/nasm-2.14.02; sudo '+linuxFlag+' make install )')
-            # Yasm
-            # os.system('(cd '+deps_dir+'; curl -O -L https://www.tortall.net/projects/yasm/releases/yasm-1.3.0.tar.gz )')
-            # os.system('(cd '+deps_dir+'; tar xzvf yasm-1.3.0.tar.gz )')
-            # os.system('(cd '+deps_dir+'/yasm-1.3.0; ./configure; make -j8 )')
-            # os.system('sudo -v')
-            # os.system('(cd '+deps_dir+'/yasm-1.3.0; sudo '+linuxFlag+' make install )')
-            # JSON-cpp
-            # os.system('sudo -v')
-            # os.system('sudo '+linuxFlag+' '+linuxSystemInstall+' '+linuxSystemInstall_check+' install jsoncpp')
-            # clang+boost
-            # os.system('sudo -v')
-            # os.system('sudo '+linuxFlag+' '+linuxSystemInstall+' '+linuxSystemInstall_check+' install boost-devel clang')
-            # turbo-JPEG
-            # os.system('(cd '+deps_dir+'; wget https://downloads.sourceforge.net/libjpeg-turbo/libjpeg-turbo-2.0.3.tar.gz )')
-            # os.system('(cd '+deps_dir+'; tar xf libjpeg-turbo-2.0.3.tar.gz )')
-            # os.system('(cd '+deps_dir+'/libjpeg-turbo-2.0.3; mkdir build; cd build; '+linuxCMake+' -DCMAKE_INSTALL_PREFIX=/usr -DCMAKE_BUILD_TYPE=RELEASE -DENABLE_STATIC=FALSE -DCMAKE_INSTALL_DOCDIR=/usr/share/doc/libjpeg-turbo-2.0.3 -DCMAKE_INSTALL_DEFAULT_LIBDIR=lib ..; make -j 4; sudo make install )')
-            # RPP
-            # os.system('(cd '+deps_dir+'; git clone -b '+rppVersion+' https://github.com/GPUOpen-ProfessionalCompute-Libraries/rpp.git; cd rpp; mkdir build; cd build; '+linuxCMake+' -DBACKEND=OCL ../; make -j4; sudo make install)')
-
-    # Install ffmpeg
-    if ffmpegInstall == 'yes':
-        if "Ubuntu" in platfromInfo:
-            os.system('sudo -v')
-            os.system('sudo '+linuxFlag+' '+linuxSystemInstall+' '+linuxSystemInstall_check +
-                      ' install autoconf automake build-essential git-core libass-dev libfreetype6-dev')
-            os.system('sudo -v')
-            os.system('sudo '+linuxFlag+' '+linuxSystemInstall+' '+linuxSystemInstall_check +
-                      ' install libsdl2-dev libtool libva-dev libvdpau-dev libvorbis-dev libxcb1-dev')
-            os.system('sudo -v')
-            os.system('sudo '+linuxFlag+' '+linuxSystemInstall+' '+linuxSystemInstall_check +
-                      ' install libxcb-shm0-dev libxcb-xfixes0-dev pkg-config texinfo zlib1g-dev')
-            os.system('sudo -v')
-            os.system('sudo '+linuxFlag+' '+linuxSystemInstall+' '+linuxSystemInstall_check +
-                      ' install nasm yasm libx264-dev libx265-dev libnuma-dev libfdk-aac-dev')
-        else:
-            os.system('sudo '+linuxFlag+' '+linuxSystemInstall+' '+linuxSystemInstall_check +
-                      ' install autoconf automake bzip2 bzip2-devel freetype-devel')
-            os.system('sudo '+linuxFlag+' '+linuxSystemInstall+' '+linuxSystemInstall_check +
-                      ' install gcc-c++ libtool make pkgconfig zlib-devel')
-            # Nasm
-            os.system('sudo '+linuxFlag+' '+linuxSystemInstall+' '+linuxSystemInstall_check +
-                      ' install nasm')
-            if "centos-7" in platfromInfo or "redhat-7" in platfromInfo:
-                # Yasm
-                os.system('sudo '+linuxFlag+' '+linuxSystemInstall+' '+linuxSystemInstall_check +
-                          ' install http://repo.okay.com.mx/centos/7/x86_64/release/okay-release-1-1.noarch.rpm')
-                os.system('sudo '+linuxFlag+' '+linuxSystemInstall+' '+linuxSystemInstall_check +
-                          ' --enablerepo=extras install epel-release')
-                os.system('sudo '+linuxFlag+' '+linuxSystemInstall+' '+linuxSystemInstall_check +
-                          ' install yasm')
-                # libx264 & libx265
-                os.system('sudo '+linuxFlag+' '+linuxSystemInstall+' '+linuxSystemInstall_check +
-                          ' install libx264-devel libx265-devel')
-                # libfdk_aac
-                os.system('sudo '+linuxFlag+' '+linuxSystemInstall+' '+linuxSystemInstall_check +
-                          ' install https://forensics.cert.org/cert-forensics-tools-release-el7.rpm')
-                os.system('sudo '+linuxFlag+' '+linuxSystemInstall+' '+linuxSystemInstall_check +
-                          ' --enablerepo=forensics install fdk-aac')
-                # libASS
-                os.system('sudo '+linuxFlag+' '+linuxSystemInstall+' '+linuxSystemInstall_check +
-                          ' install libass-devel')
-            elif "centos-8" in platfromInfo or "redhat-8" in platfromInfo:
-                # el8 x86_64 packages
-                os.system('sudo '+linuxFlag+' '+linuxSystemInstall+' '+linuxSystemInstall_check +
-                          ' install https://dl.fedoraproject.org/pub/epel/epel-release-latest-8.noarch.rpm')
-                os.system('sudo '+linuxFlag+' '+linuxSystemInstall+' '+linuxSystemInstall_check +
-                          ' install https://download1.rpmfusion.org/free/el/rpmfusion-free-release-8.noarch.rpm https://download1.rpmfusion.org/nonfree/el/rpmfusion-nonfree-release-8.noarch.rpm')
-                os.system('sudo '+linuxFlag+' '+linuxSystemInstall+' '+linuxSystemInstall_check +
-                          ' install http://mirror.centos.org/centos/8/PowerTools/x86_64/os/Packages/SDL2-2.0.10-2.el8.x86_64.rpm')
-                os.system('sudo '+linuxFlag+' '+linuxSystemInstall+' '+linuxSystemInstall_check +
-                          ' install ffmpeg ffmpeg-devel')
-            elif "SLES" in platfromInfo:
-                # FFMPEG-4 packages
-                os.system(
-                    'sudo zypper ar -cfp 90 \'https://ftp.gwdg.de/pub/linux/misc/packman/suse/openSUSE_Leap_$releasever/Essentials\' packman-essentials')
-                os.system('sudo '+linuxFlag+' '+linuxSystemInstall+' '+linuxSystemInstall_check +
-                          ' install ffmpeg-4')
-
-        # FFMPEG 4 from source -- for Ubuntu, CentOS 7, & RedHat 7
-        if "Ubuntu" in platfromInfo or "centos-7" in platfromInfo or "redhat-7" in platfromInfo:
-            os.system('sudo -v')
-            os.system(
-                '(cd '+deps_dir+'/FFmpeg-n4.0.4; sudo '+linuxFlag+' ldconfig )')
-            os.system('(cd '+deps_dir+'/FFmpeg-n4.0.4; export PKG_CONFIG_PATH="/usr/local/lib/pkgconfig/"; ./configure --enable-shared --disable-static --enable-libx264 --enable-libx265 --enable-libfdk-aac --enable-libass --enable-gpl --enable-nonfree)')
-            os.system('(cd '+deps_dir+'/FFmpeg-n4.0.4; make -j8 )')
-            os.system('sudo -v')
-            os.system('(cd '+deps_dir+'/FFmpeg-n4.0.4; sudo ' +
-                      linuxFlag+' make install )')
-
-    print("\nMIVisionX Dependencies Installed with MIVisionX-setup.py V-"+__version__+"\n")
+info(f"{libraryName} Dependencies Installed with MIVisionX-setup.py V-"+__version__+" on "+platformInfo+"\n")

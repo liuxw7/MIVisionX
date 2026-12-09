@@ -1,4 +1,4 @@
-# Copyright (c) 2015 - 2022 Advanced Micro Devices, Inc. All rights reserved.
+# Copyright (c) 2015 - 2024 Advanced Micro Devices, Inc. All rights reserved.
 #
 # Permission is hereby granted, free of charge, to any person obtaining a copy
 # of this software and associated documentation files (the "Software"), to deal
@@ -18,10 +18,19 @@
 # OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
 # THE SOFTWARE.
 
-cmake_minimum_required(VERSION 3.0)
-project(openvx)
+cmake_minimum_required(VERSION 3.10)
 
-set(CMAKE_CXX_STANDARD 14)
+# Set AMD Clang as default compiler
+set(CMAKE_CXX_STANDARD 17)
+set(CMAKE_CXX_STANDARD_REQUIRED On)
+set(CMAKE_CXX_EXTENSIONS ON)
+if(NOT DEFINED CMAKE_CXX_COMPILER AND EXISTS "${ROCM_PATH}/lib/llvm/bin/amdclang++")
+    set(CMAKE_C_COMPILER ${ROCM_PATH}/lib/llvm/bin/amdclang)
+    set(CMAKE_CXX_COMPILER ${ROCM_PATH}/lib/llvm/bin/amdclang++)
+endif()
+set(VERSION "1.3.0")
+
+project(openvx VERSION ${VERSION} LANGUAGES CXX)
 
 include_directories(include ago api)
 
@@ -63,96 +72,70 @@ list(APPEND SOURCES
     api/vx_nodes.cpp
 )
 
+add_library(openvx SHARED ${SOURCES})
+add_library(vxu SHARED api/vxu.cpp ago/ago_platform.cpp)
+set(ENABLE_OPENCL 0)
+set(ENABLE_HIP 0)
+
 # Backend Specific Settings
 if (GPU_SUPPORT AND "${BACKEND}" STREQUAL "OPENCL")
     find_package(OpenCL QUIET)
     if(OpenCL_FOUND)
-        add_library(openvx SHARED ${SOURCES})
-        add_library(vxu SHARED api/vxu.cpp)
         set(ENABLE_OPENCL 1)
-        set(ENABLE_HIP 0)
-        target_compile_definitions(openvx PUBLIC ENABLE_OPENCL=${ENABLE_OPENCL})
-        target_compile_definitions(openvx PUBLIC ENABLE_HIP=${ENABLE_HIP})
-        target_compile_definitions(vxu PUBLIC ENABLE_OPENCL=${ENABLE_OPENCL})
-        target_compile_definitions(vxu PUBLIC ENABLE_HIP=${ENABLE_HIP})
         include_directories(${OpenCL_INCLUDE_DIRS} ${OpenCL_INCLUDE_DIRS}/Headers)
         target_link_libraries(openvx ${OpenCL_LIBRARIES})
         message("-- ${Green}AMD OpenVX -- OpenVX built with OpenCL Support${ColourReset}")
         message("-- ${Blue}Using OpenCL Library -- ${OpenCL_LIBRARIES}${ColourReset}")
     else()
         set(GPU_SUPPORT OFF)
-        add_library(openvx SHARED ${SOURCES})
-        add_library(vxu SHARED api/vxu.cpp)
-        set(ENABLE_OPENCL 0)
-        set(ENABLE_HIP 0)
-        target_compile_definitions(openvx PUBLIC ENABLE_OPENCL=${ENABLE_OPENCL})
-        target_compile_definitions(openvx PUBLIC ENABLE_HIP=${ENABLE_HIP})
-        target_compile_definitions(vxu PUBLIC ENABLE_OPENCL=${ENABLE_OPENCL})
-        target_compile_definitions(vxu PUBLIC ENABLE_HIP=${ENABLE_HIP})
         message("-- ${Red}WARNING: OpenCL Not Found -- OpenVX built for CPU only${ColourReset}")
     endif()
 elseif (GPU_SUPPORT AND "${BACKEND}" STREQUAL "HIP")
     SET(OpenCL_FOUND FALSE)
-    # HSA_PATH
-    if(NOT DEFINED ENV{HSA_PATH})
-        SET(HSA_PATH ${ROCM_PATH}/hsa)
-    else()
-        SET(HSA_PATH $ENV{HSA_PATH})
-    endif()
-    find_package(HIP QUIET)
     if(HIP_FOUND)
-        message(STATUS "Found HIP: " ${HIP_PATH} " version: " ${HIP_VERSION})
-        if(HIP_COMPILER STREQUAL clang)
-            add_subdirectory(hipvx)
-            add_library(vxu SHARED api/vxu.cpp)
-            set(ENABLE_OPENCL 0)
-            set(ENABLE_HIP 1)
-            target_compile_definitions(vxu PUBLIC ENABLE_OPENCL=${ENABLE_OPENCL})
-            target_compile_definitions(vxu PUBLIC ENABLE_HIP=${ENABLE_HIP})
-            add_library(openvx SHARED ${SOURCES} $<TARGET_OBJECTS:openvx_hip>)
-            set_target_properties(openvx PROPERTIES LINKER_LANGUAGE CXX)
-            set_target_properties(openvx PROPERTIES POSITION_INDEPENDENT_CODE ON)
-            include_directories(${HIP_PATH}/include ${HSA_PATH}/include)
-            include_directories(hipvx)
-            target_compile_definitions(openvx PUBLIC ENABLE_HIP=${ENABLE_HIP})
-            target_compile_definitions(openvx PUBLIC ENABLE_OPENCL=${ENABLE_OPENCL})
-            link_directories(${HIP_PATH}/lib)
-            target_link_libraries(openvx ${HIP_PATH}/lib/libamdhip64.so)
-            message("-- ${Green}AMD OpenVX -- OpenVX built with HIP Support${ColourReset}")
-        else()
-            message(FATAL_ERROR "unsupported hip compiler")
-        endif()
+        message("-- ${White}AMD OpenVX -- Using HIP -- Path:" ${HIP_PATH} "\tVersion:" ${HIP_VERSION} "\tCompiler:" ${HIP_COMPILER} ${ColourReset})
+        set(ENABLE_HIP 1)
+        set_target_properties(openvx PROPERTIES LINKER_LANGUAGE CXX)
+        set_target_properties(openvx PROPERTIES POSITION_INDEPENDENT_CODE ON)
+        include_directories(${ROCM_PATH}/include)
+        include_directories(hipvx)
+        link_directories(${HIP_PATH}/lib)
+        target_link_libraries(openvx hip::host)
+        add_dependencies(openvx openvx_hip)
+        target_link_libraries(openvx $<TARGET_OBJECTS:openvx_hip>)
+        message("-- ${Green}AMD OpenVX -- OpenVX built with HIP Support${ColourReset}")
     else()
         set(GPU_SUPPORT OFF)
-        add_library(openvx SHARED ${SOURCES})
-        add_library(vxu SHARED api/vxu.cpp)
-        set(ENABLE_OPENCL 0)
-        set(ENABLE_HIP 0)
-        target_compile_definitions(openvx PUBLIC ENABLE_OPENCL=${ENABLE_OPENCL})
-        target_compile_definitions(openvx PUBLIC ENABLE_HIP=${ENABLE_HIP})
-        target_compile_definitions(vxu PUBLIC ENABLE_OPENCL=${ENABLE_OPENCL})
-        target_compile_definitions(vxu PUBLIC ENABLE_HIP=${ENABLE_HIP})
         message("-- ${Red}WARNING: HIP Not Found -- OpenVX built for CPU only${ColourReset}")
     endif()
 else()
-    add_library(openvx SHARED ${SOURCES})
-    add_library(vxu SHARED api/vxu.cpp)
-    set(ENABLE_OPENCL 0)
-    set(ENABLE_HIP 0)
-    target_compile_definitions(openvx PUBLIC ENABLE_OPENCL=${ENABLE_OPENCL})
-    target_compile_definitions(openvx PUBLIC ENABLE_HIP=${ENABLE_HIP})
-    target_compile_definitions(vxu PUBLIC ENABLE_OPENCL=${ENABLE_OPENCL})
-    target_compile_definitions(vxu PUBLIC ENABLE_HIP=${ENABLE_HIP})
     message("-- ${Red}WARNING: OpenCL/HIP Not Found or GPU Support Turned OFF -- OpenVX built for CPU only${ColourReset}")
 endif()
 
-configure_file("${PROJECT_SOURCE_DIR}/include/openvx_backend.h.in" "${PROJECT_BINARY_DIR}/include/openvx_backend.h")
-install(FILES ${PROJECT_BINARY_DIR}/include/openvx_backend.h DESTINATION ${CMAKE_INSTALL_PREFIX}/include)
+target_compile_definitions(openvx PUBLIC ENABLE_OPENCL=${ENABLE_OPENCL})
+target_compile_definitions(openvx PUBLIC ENABLE_HIP=${ENABLE_HIP})
+target_compile_definitions(vxu PUBLIC ENABLE_OPENCL=${ENABLE_OPENCL})
+target_compile_definitions(vxu PUBLIC ENABLE_HIP=${ENABLE_HIP})
+target_link_libraries(vxu openvx)
 
-install(TARGETS openvx DESTINATION lib)
-install(TARGETS vxu DESTINATION lib)
-install(FILES include/vx_ext_amd.h DESTINATION include)
-install (FILES
+set_target_properties(openvx PROPERTIES VERSION ${PROJECT_VERSION} SOVERSION ${PROJECT_VERSION_MAJOR})
+set_target_properties(vxu PROPERTIES VERSION ${PROJECT_VERSION} SOVERSION ${PROJECT_VERSION_MAJOR})
+
+# install MIVisionX libs -- {ROCM_PATH}/lib
+install(TARGETS openvx LIBRARY DESTINATION ${CMAKE_INSTALL_LIBDIR} COMPONENT runtime NAMELINK_SKIP)
+install(TARGETS openvx LIBRARY DESTINATION ${CMAKE_INSTALL_LIBDIR} COMPONENT dev NAMELINK_ONLY)
+install(TARGETS openvx LIBRARY DESTINATION ${CMAKE_INSTALL_LIBDIR} COMPONENT asan)
+install(TARGETS vxu LIBRARY DESTINATION ${CMAKE_INSTALL_LIBDIR} COMPONENT runtime NAMELINK_SKIP)
+install(TARGETS vxu LIBRARY DESTINATION ${CMAKE_INSTALL_LIBDIR} COMPONENT dev NAMELINK_ONLY)
+install(TARGETS vxu LIBRARY DESTINATION ${CMAKE_INSTALL_LIBDIR} COMPONENT asan)
+
+# install MIVisionX backend type files -- {ROCM_PATH}/include/mivisionx/
+configure_file("${PROJECT_SOURCE_DIR}/include/openvx_backend.h.in" "${PROJECT_BINARY_DIR}/include/mivisionx/openvx_backend.h")
+install(FILES ${PROJECT_BINARY_DIR}/include/mivisionx/openvx_backend.h DESTINATION ${CMAKE_INSTALL_PREFIX}/${CMAKE_INSTALL_INCLUDEDIR}/mivisionx COMPONENT dev)
+
+# install MIVisionX include files -- {ROCM_PATH}/include/mivisionx/
+install(FILES include/vx_ext_amd.h DESTINATION ${CMAKE_INSTALL_INCLUDEDIR}/mivisionx COMPONENT dev)
+install(FILES
             include/VX/vx.h
             include/VX/vx_api.h
             include/VX/vx_compatibility.h
@@ -173,13 +156,20 @@ install (FILES
             include/VX/vx_types.h
             include/VX/vx_vendors.h
             include/VX/vxu.h
-         DESTINATION include/VX)
+            DESTINATION ${CMAKE_INSTALL_INCLUDEDIR}/mivisionx/VX COMPONENT dev)
+# install MIVisionX apps & samples -- {ROCM_PATH}/share/mivisionx/
+install(DIRECTORY ${CMAKE_SOURCE_DIR}/apps/bubble_pop DESTINATION ${CMAKE_INSTALL_DATADIR}/mivisionx/apps COMPONENT dev)
+install(DIRECTORY ${CMAKE_SOURCE_DIR}/apps/optical_flow DESTINATION ${CMAKE_INSTALL_DATADIR}/mivisionx/apps COMPONENT dev)
+install(DIRECTORY ${CMAKE_SOURCE_DIR}/samples/c_samples DESTINATION ${CMAKE_INSTALL_DATADIR}/mivisionx/samples COMPONENT dev)
+install(DIRECTORY ${CMAKE_SOURCE_DIR}/samples/images DESTINATION ${CMAKE_INSTALL_DATADIR}/mivisionx/samples COMPONENT dev)
 
-if ("${CMAKE_CXX_COMPILER_ID}" STREQUAL "MSVC")
+if(WIN32)
     set(CMAKE_CXX_FLAGS_RELEASE "${CMAKE_CXX_FLAGS_RELEASE} /MD /DVX_API_ENTRY=__declspec(dllexport)")
     set(CMAKE_CXX_FLAGS_DEBUG "${CMAKE_CXX_FLAGS_DEBUG} /MDd /DVX_API_ENTRY=__declspec(dllexport)")
 else()
-    set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -msse4.2 -std=gnu++14")
+    # -msse4.2 -- Support MMX, SSE, SSE2, SSE3, SSSE3, SSE4.1 and SSE4.2 built-in functions and code generation.
+    set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -msse4.2")
     target_link_libraries(openvx dl m)
-    target_link_libraries(vxu openvx)
 endif()
+
+message("-- ${White}AMD OpenVX -- CMAKE_CXX_FLAGS:${CMAKE_CXX_FLAGS}${ColourReset}")

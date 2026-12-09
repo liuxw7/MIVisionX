@@ -1,4 +1,4 @@
-# Copyright (c) 2018 - 2022 Advanced Micro Devices, Inc. All rights reserved.
+# Copyright (c) 2018 - 2024 Advanced Micro Devices, Inc. All rights reserved.
 #
 # Permission is hereby granted, free of charge, to any person obtaining a copy
 # of this software and associated documentation files (the "Software"), to deal
@@ -31,7 +31,7 @@ import os, sys
 import onnx
 from onnx import onnx_pb
 from onnx import numpy_helper
-from nnir import *
+import nnir as ir
 
 onnx2ir_attr = {
     'axis' : 'axis',
@@ -120,7 +120,7 @@ def onnx_name_to_ir_name(name):
 
 def onnx_node_to_ir_attr(node):
     global onnx2ir_attr
-    attr = IrAttr()
+    attr = ir.IrAttr()
     for item in node.attribute:
         if item.name in onnx2ir_attr:
             name = onnx2ir_attr[item.name]
@@ -155,7 +155,7 @@ def onnx_node_to_ir_attr(node):
 
 def onnx_node_to_ir_node(onnx_node):
     global onnx2ir_op_type
-    node = IrNode()
+    node = ir.IrNode()
     if onnx_node.op_type in onnx2ir_op_type:
         type = onnx2ir_op_type[onnx_node.op_type]
     else:
@@ -167,39 +167,50 @@ def onnx_node_to_ir_node(onnx_node):
     return node
 
 def onnx_tensor_info_to_data(info, dims):
-    tensor = IrTensor()
+    tensor = ir.IrTensor()
     tensor.setName(onnx_name_to_ir_name(info.name))
     tensor.setInfo(onnx2ir_data_type[info.data_type], [int(x) for x in dims])
     return tensor
 
 def onnx_value_info_to_data(info, dims):
-    tensor = IrTensor()
+    tensor = ir.IrTensor()
     tensor.setName(onnx_name_to_ir_name(info.name))
     tensor.setInfo(onnx2ir_data_type[info.type.tensor_type.elem_type], [int(x) for x in dims])
     return tensor
 
 def onnx_graph_to_ir_graph(onnx_graph):
-    graph = IrGraph(False)
+    graph = ir.IrGraph(False)
     initializerList = []
     shapeList = []
     inputUser = False
-                
+    tensorAliasList = {}
+
     for onnx_node in onnx_graph.node:
-        for tensor in onnx_graph.initializer:
-            if onnx_node.op_type == 'Reshape' and len(onnx_node.input) == 2 and tensor.name == onnx_node.input[1]:
+        if onnx_node.op_type == 'Reshape' and len(onnx_node.input) == 2:
+            for tensor in onnx_graph.initializer:
                 tensorName = onnx_name_to_ir_name(tensor.name)
-                if tensorName not in shapeList:
+                if tensor.name == onnx_node.input[1] and tensorName not in shapeList:
                     shapeList.append(tensorName)
                     graph.addVariable(onnx_tensor_info_to_data(tensor,numpy_helper.to_array(tensor)))
-                    graph.addBinary(tensorName, tensor.raw_data)
+                    raw_data = numpy_helper.to_array(tensor)
+                    graph.addBinary(tensorName, raw_data)
+        if onnx_node.op_type == 'Dropout':
+            tensorAliasList[onnx_node.output[0]] = onnx_node.input[0]
+        else:
+            for i in range(len(onnx_node.input)):
+                if onnx_node.input[i] in tensorAliasList:
+                    onnx_node.input[i] = tensorAliasList[onnx_node.input[i]]
+            node = onnx_node_to_ir_node(onnx_node)
+            graph.addNode(node)
     for tensor in onnx_graph.initializer:
-        if not onnx_name_to_ir_name(tensor.name) in shapeList:
-            tensorName = onnx_name_to_ir_name(tensor.name)
+        tensorName = onnx_name_to_ir_name(tensor.name)
+        if tensorName not in shapeList:
             initializerList.append(tensorName)
             graph.addVariable(onnx_tensor_info_to_data(tensor, tensor.dims))
-            graph.addBinary(tensorName, tensor.raw_data)
+            raw_data = numpy_helper.to_array(tensor)
+            graph.addBinary(tensorName, raw_data)
     for tensor in onnx_graph.input:
-        if not onnx_name_to_ir_name(tensor.name) in initializerList and not onnx_name_to_ir_name(tensor.name) in shapeList:
+        if onnx_name_to_ir_name(tensor.name) not in initializerList and onnx_name_to_ir_name(tensor.name) not in shapeList:
             input_dims = [int(x.dim_value) for x in tensor.type.tensor_type.shape.dim]
             if (len(sys.argv) > 3) and (sys.argv[3] == "--input_dims"):
                 if (x == 0 or x is None or x == '?' for x in input_dims):
@@ -209,21 +220,11 @@ def onnx_graph_to_ir_graph(onnx_graph):
     for tensor in onnx_graph.output:
         output_dims = [int(x.dim_value) for x in tensor.type.tensor_type.shape.dim]
         if (x == 0 or x is None or x == '?' for x in output_dims):
-            if inputUser == True:
+            if inputUser is True:
                 output_dims[0] = input_dims[0]
         while len(output_dims) != 4:
             output_dims.append(1)
         graph.addOutput(onnx_value_info_to_data(tensor, output_dims))
-    tensorAliasList = {}
-    for onnx_node in onnx_graph.node:
-        if onnx_node.op_type == 'Dropout':
-            tensorAliasList[onnx_node.output[0]] = onnx_node.input[0]
-        else:
-            for i in range(len(onnx_node.input)):
-                if onnx_node.input[i] in tensorAliasList:
-                    onnx_node.input[i] = tensorAliasList[onnx_node.input[i]]
-            node = onnx_node_to_ir_node(onnx_node)
-            graph.addNode(node)
     graph.updateLocals()
     return graph
 

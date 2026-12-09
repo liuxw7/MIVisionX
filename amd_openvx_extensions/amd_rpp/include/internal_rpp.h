@@ -1,5 +1,5 @@
 /*
-Copyright (c) 2019 - 2022 Advanced Micro Devices, Inc. All rights reserved.
+Copyright (c) 2019 - 2024 Advanced Micro Devices, Inc. All rights reserved.
 
 Permission is hereby granted, free of charge, to any person obtaining a copy
 of this software and associated documentation files (the "Software"), to deal
@@ -28,9 +28,11 @@ THE SOFTWARE.
 #include "vx_ext_amd.h"
 #include "kernels_rpp.h"
 
-#include "rpp.h"
-#include "rppdefs.h"
-#include "rppi.h"
+#include "rpp/rpp.h"
+#include "rpp/rppdefs.h"
+#if RPP_LEGACY_SUPPORT
+#include "rpp/rppi.h"
+#endif
 
 #if ENABLE_OPENCL
 #include <CL/cl.h>
@@ -43,6 +45,7 @@ THE SOFTWARE.
 #include<iostream>
 #include<algorithm>
 #include<functional>
+#include<map>
 
 using namespace std;
 
@@ -51,25 +54,62 @@ using namespace std;
 #define STATUS_ERROR_CHECK(call){vx_status status = call; if(status!= VX_SUCCESS) return status;}
 #define PARAM_ERROR_CHECK(call){vx_status status = call; if(status!= VX_SUCCESS) goto exit;}
 #define ERROR_CHECK_OBJECT(obj)  { vx_status status = vxGetStatus((vx_reference)(obj)); if(status != VX_SUCCESS){ vxAddLogEntry((vx_reference)(obj), status, "ERROR: failed with status = (%d) at " __FILE__ "#%d\n", status, __LINE__); return status; }}
+#define CHECK_HIP_RETURN_STATUS(x)                                                                         \
+    do {                                                                                               \
+        int retval = (x);                                                                              \
+        if (retval != 0) {                                                                             \
+            fprintf(stderr, "Runtime error: %s returned %d at %s:%d", #x, retval, __FILE__, __LINE__); \
+            return VX_FAILURE;                                                                         \
+        }                                                                                              \
+    } while (0)
 #define MAX_KERNELS 500
 
 //! Brief Common data shared across all nodes in a graph
-struct RPPCommonHandle {
+struct vxRppHandle {
 #if ENABLE_OPENCL
     cl_command_queue cmdq;
 #elif ENABLE_HIP
     hipStream_t hipstream;
 #endif
-    void* cpuHandle = NULL;
+    rppHandle_t rppHandle;
     int count;
-    bool exhaustiveSearch;
+};
+
+enum vxTensorLayout {
+    VX_NHWC = 0,
+    VX_NCHW = 1,
+    VX_NFHWC = 2,
+    VX_NFCHW = 3,
+    VX_NHW = 4,     // Audio/2D layout
+    VX_NFT = 5,     // Frequency major, Used for Spectrogram/MelFilterBank
+    VX_NTF = 6,      // Time major, Used for Spectrogram/MelFilterBank
+    VX_NDHWC = 7,
+    VX_NCDHW = 8
+};
+
+const std::map<vxTensorLayout, RpptLayout> tensorLayoutMapping = {
+    {vxTensorLayout::VX_NHWC, RpptLayout::NHWC},
+    {vxTensorLayout::VX_NCHW, RpptLayout::NCHW},
+    {vxTensorLayout::VX_NFHWC, RpptLayout::NHWC},
+    {vxTensorLayout::VX_NFCHW, RpptLayout::NCHW},
+#if RPP_AUDIO
+    {vxTensorLayout::VX_NHW, RpptLayout::NHW},
+    {vxTensorLayout::VX_NFT, RpptLayout::NFT},
+    {vxTensorLayout::VX_NTF, RpptLayout::NTF},
+#endif
+    {vxTensorLayout::VX_NDHWC, RpptLayout::NDHWC},
+    {vxTensorLayout::VX_NCDHW, RpptLayout::NCDHW}
 };
 
 //! Brief The utility functions
 vx_node createNode(vx_graph graph, vx_enum kernelEnum, vx_reference params[], vx_uint32 num);
-vx_status createGraphHandle(vx_node node, RPPCommonHandle ** pHandle);
-vx_status releaseGraphHandle(vx_node node, RPPCommonHandle * handle);
-int getEnvironmentVariable(const char* name);
+vx_status createRPPHandle(vx_node node, vxRppHandle ** pHandle, Rpp32u batchSize, Rpp32u deviceType);
+vx_status releaseRPPHandle(vx_node node, vxRppHandle * handle, Rpp32u deviceType);
+void fillDescriptionPtrfromDims(RpptDescPtr &descPtr, vxTensorLayout layout, size_t *tensorDims);
+void fillGenericDescriptionPtrfromDims(RpptGenericDescPtr &genericDescPtr, vxTensorLayout layout, size_t *maxTensorDims);
+void fillAudioDescriptionPtrFromDims(RpptDescPtr &descPtr, size_t *maxTensorDims, vxTensorLayout layout = vxTensorLayout::VX_NHW);
+RpptDataType getRpptDataType(vx_enum dataType);
+size_t getDataTypeSize(vx_enum dataType);
 
 class Kernellist
 {
